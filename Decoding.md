@@ -60,6 +60,8 @@ Overloads (C#):
 | `Decode(data, offset, count, options)` | A part of an array; with `maxDepth` and `maxNodes` too. Offsets of the nodes are counted from the start of the part. |
 | `Decode(memory, options)` | A `ReadOnlyMemory<byte>` (.NET 6 and later); with `maxDepth` and `maxNodes` too. |
 
+The options are flags, in C# and in JavaScript: several are given together with `|`, as in `DecodeOptions.RequireDer | DecodeOptions.NoCopy`. All can be combined, except `RequireDer` with `RequireCer` ([chapter 6](Strict-DER-and-CER)).
+
 In JavaScript and TypeScript there is one function. Its second argument is the options, or an object with the options and the limits; a part of an array is a `subarray` of it, and the offsets of the nodes are counted from its start:
 
 ```ts
@@ -67,6 +69,7 @@ const der = Uint8Array.of(0x30, 0x06, 0x02, 0x01, 0x05, 0x01, 0x01, 0xFF); // SE
 
 decode(der);                                                                        // any BER
 decode(der, DecodeOptions.RequireDer);                                              // DER alone
+decode(der, DecodeOptions.RequireDer | DecodeOptions.NoCopy);                       // several options together
 decode(der, { options: DecodeOptions.RequireDer, maxDepth: 16, maxNodes: 10_000 }); // with the limits
 decode(der.subarray(2, 5));                                                         // a part: the INTEGER, at offset 0
 ```
