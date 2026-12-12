@@ -63,11 +63,15 @@ Overloads (C#):
 In JavaScript and TypeScript there is one function. Its second argument is the options, or an object with the options and the limits; a part of an array is a `subarray` of it, and the offsets of the nodes are counted from its start:
 
 ```ts
-decode(data);
-decode(data, DecodeOptions.RequireDer);
-decode(data, { options: DecodeOptions.RequireDer, maxDepth: 16, maxNodes: 10_000 });
-decode(data.subarray(offset, offset + count));
+const der = Uint8Array.of(0x30, 0x06, 0x02, 0x01, 0x05, 0x01, 0x01, 0xFF); // SEQUENCE { INTEGER 5, BOOLEAN TRUE }
+
+decode(der);                                                                        // any BER
+decode(der, DecodeOptions.RequireDer);                                              // DER alone
+decode(der, { options: DecodeOptions.RequireDer, maxDepth: 16, maxNodes: 10_000 }); // with the limits
+decode(der.subarray(2, 5));                                                         // a part: the INTEGER, at offset 0
 ```
+
+The data of the first example is BER and not DER (the tag of ELEMENT #2 is written in two octets where one is enough), so `RequireDer` refuses it: these calls have data of their own.
 
 Indefinite lengths, constructed strings and long tag numbers are all decoded. Invalid data throws `Asn1ParseException` ([chapter 8](Untrusted-data-and-errors)).
 
