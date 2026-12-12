@@ -1,0 +1,44 @@
+## Examples and tests
+
+`MiniBer.Examples` is a console program with one example per chapter of the guide (`dotnet run --project MiniBer.Examples -f net8.0`). Its output is in `MiniBer.Examples/expected-output.txt`: run it with `-- --verify expected-output.txt` to compare, and with `-- --write expected-output.txt` after changing the examples.
+
+`MiniBer.UnitTests` holds the tests (`dotnet test MiniBer.sln`). `InteropTests.cs` holds JSON and XML as another implementation writes them (the forms the test suite of [asn1tools](https://github.com/eerimoq/asn1tools) expects), which MiniBer must read and write the same. They also include tests on altered data (`FuzzTests.cs`): valid data and ASN.1 modules with bytes changed at random, from a fixed seed, must give a value or the documented exception, never another one.
+
+**Native AOT, locally.** The examples publish as a native executable for `net8.0` and `net10.0`; run with `--verify`, the executable checks its own output:
+
+```powershell
+$env:PATH += ";C:\Program Files (x86)\Microsoft Visual Studio\Installer"
+dotnet publish MiniBer.Examples -c Release -f net8.0 -r win-x64 -o aot
+.\aot\MiniBer.Examples.exe --verify MiniBer.Examples\expected-output.txt
+```
+
+On Windows the native link step needs the Visual Studio C++ build tools, and `vswhere.exe` on the `PATH` (the first line; a Visual Studio Developer PowerShell already has it). No AOT or trim warning is expected.
+
+Tests and the Native AOT check are run locally, before every release: there is no CI workflow in the repository.
+
+## Building the package
+
+The release notes of the package are `CHANGELOG-NUGET.md`: the versions of the current major version, taken as they are from `CHANGELOG.md`, which has them all (NuGet takes 35,000 characters at most). The two are kept together: a change goes in both, and a test (`ChangelogTests`) fails if they don't say the same.
+
+The package is created by the build (`GeneratePackageOnBuild`): use `dotnet build -c Release`, not `dotnet pack`, which doesn't rebuild the library for each target framework. `AssemblyVersion` follows `Version`, so for a prerelease package set `PackageVersion` (e.g. `-p:PackageVersion=2.0.0-beta.1`).
+
+Published packages are strong-name signed (public key token `cf4485e69f785a73`): the release build passes `SignAssembly=true` and the key, which is not in the repository. `InternalsVisibleTo` for the tests applies only to unsigned builds, so the tests always run against an unsigned build.
+
+Release builds are deterministic and carry Source Link (`Directory.Build.props`): the PDBs, embedded in the assemblies, map every source file to its address on GitHub at the built commit, so a debugger can step into the sources, and two builds of the same commit give the same bytes in any folder. The line endings are part of that output, because the sources are embedded too: `.gitattributes` gives every checkout CRLF, whatever `core.autocrlf` says. Build the package from a clean working copy at a pushed commit, otherwise the Source Link addresses point to sources that are not on GitHub.
+
+## Static analysis
+
+The repository is analyzed with a local SonarQube (project key `MiniBer`), including test coverage. From PowerShell, with an analysis token in `$token`:
+
+```powershell
+dotnet-sonarscanner begin /k:"MiniBer" /n:"MiniBer" /d:sonar.host.url="http://localhost:9000" /d:sonar.token="$token" /d:sonar.cs.vscoveragexml.reportsPaths="MiniBer.UnitTests/bin/**/TestResults/coverage.xml" /d:sonar.javascript.lcov.reportPaths="MiniBer.Js/lcov.info" /d:sonar.coverage.exclusions="MiniBer.Examples/**,MiniBer.Explorer/**,MiniBer.Js/test/**"
+dotnet build MiniBer.sln --no-incremental
+dotnet test MiniBer.sln --no-build -- --coverage --coverage-output-format xml --coverage-output coverage.xml
+dotnet-sonarscanner end /d:sonar.token="$token"
+```
+
+`MiniBer.Examples` is left out of the coverage: it is a demo program, run by hand, not code under test. So is `MiniBer.Explorer`: what it does without a window is tested (`ExplorerTests.cs`), but those sources are compiled into the test assembly, which the coverage does not measure.
+
+The coverage of `MiniBer.Js` comes from its own tests: run `npm run coverage` in that folder first, which writes `MiniBer.Js/lcov.info` (it needs Node.js 22).
+
+From Git Bash, set `MSYS_NO_PATHCONV=1` first: otherwise arguments like `/k:` are turned into paths.

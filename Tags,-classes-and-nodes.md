@@ -1,0 +1,38 @@
+Every BER value is a TLV: identifier octets (the **tag**: a class, a number, and whether the value is primitive or constructed), length octets, and the contents. A constructed value contains other TLVs.
+
+`Tag` identifies a value by class and number, the way ASN.1 writes it:
+
+```csharp
+Tag.Context(0)                          // [0]
+Tag.Application(1)                      // [APPLICATION 1]
+Tag.Private(2)                          // [PRIVATE 2]
+Tag.Universal(UniversalTypes.Utf8String) // [UNIVERSAL 12], same as Tag.Utf8String
+new Tag(Classes.ContextSpecific, 3)     // [3]
+```
+
+`ToString()` gives exactly that notation. Tags are values: `==` compares class and number. Constants exist for the common universal types: `Tag.Boolean`, `Integer`, `BitString`, `OctetString`, `Null`, `ObjectIdentifier`, `Enumerated`, `Utf8String`, `Sequence`, `Set`, `PrintableString`, `IA5String`, `UtcTime`, `GeneralizedTime`, `BmpString`.
+
+The enums behind them:
+
+| Enum | Values |
+|------|--------|
+| `Classes` | `Universal`, `Application`, `ContextSpecific`, `Private` |
+| `ContentTypes` | `Primitive`, `Constructed` |
+| `UniversalTypes` | the universal tag numbers of X.680: `Boolean` (1), `Integer` (2), `BitString` (3), `OctetString` (4), `Null` (5), `ObjectIdentifier` (6), ... `Sequence` (16), `Set` (17), ... `BmpString` (30) |
+
+A decoded value is a `Node`. Its main properties:
+
+| Property | Meaning |
+|----------|---------|
+| `Tag`, `Class`, `TagNumber` | The tag. `TagNumber` alone ignores the class. |
+| `ContentType`, `IsConstructed` | Primitive or constructed. |
+| `Contents` | The contents octets. For a constructed node, the encoding of its inner nodes. |
+| `Nodes` | The inner nodes of a constructed node (`null` for a primitive one). |
+| `Length` | The length of the contents. |
+| `IdentifierOctets`, `LengthOctets` | The octets as they were in the data, read-only. |
+| `IndefiniteLength` | `true` if the length was in the indefinite form (`0x80` ... `00 00`). |
+| `Offset` | Where the node starts in the decoded data. |
+
+`ToString()` gives a one-line summary, e.g. `0x1A (9F 1A): Class=ContextSpecific, ContentType=Primitive, Length=2`.
+
+Nodes don't change once made: every property is read-only, and so is a `Nodes` list. What a node says about itself (tag, length, contents, inner nodes) is therefore always consistent. To change a tree, build a new one: with the factory methods of [chapter 9](Building-nodes), or from an existing node with `WithContents` and `WithNodes`.

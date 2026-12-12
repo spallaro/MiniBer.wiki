@@ -1,0 +1,58 @@
+`Decoder.Decode` reads all the TLVs in the data and returns them as a `Nodes` list (read-only: index, `Count`, `foreach`, LINQ):
+
+```csharp
+byte[] data = [
+    0x01, 0x01, 0xFF,                        // ELEMENT #1
+    0x9F, 0x1A, 0x02, 0x12, 0x34,            // ELEMENT #2
+    0x5C, 0x00,                              // ELEMENT #3
+    0xDF, 0x02, 0x81, 0x02, 0xAB, 0xCD,      // ELEMENT #4
+    0xE1, 0x05, 0x30, 0x03, 0x02, 0x01, 0x01 // ELEMENT #5
+];
+
+Nodes nodes = Decoder.Decode(data);
+```
+
+Parsed nodes:
+
+| Tag | TagNumber | IdentifierOctets | Class | ContentType | LengthOctets | Length | Contents | Offset |
+|-----|-----------|------------------|-------|-------------|--------------|--------|----------|--------|
+| `[UNIVERSAL 1]` | 0x01 | `01` | Universal | Primitive | `01` | 1 | `FF` | 0 |
+| `[26]` | 0x1A | `9F 1A` | ContextSpecific | Primitive | `02` | 2 | `12 34` | 3 |
+| `[APPLICATION 28]` | 0x1C | `5C` | Application | Primitive | `00` | 0 | | 8 |
+| `[PRIVATE 2]` | 0x02 | `DF 02` | Private | Primitive | `81 02` | 2 | `AB CD` | 10 |
+| `[PRIVATE 1]` | 0x01 | `E1` | Private | Constructed | `05` | 5 | `30 03 02 01 01` | 16 |
+
+Constructed nodes are decoded recursively: `nodes[4].Nodes` holds the SEQUENCE, and its `Nodes` the INTEGER. Primitive nodes are not looked into (see [chapter 4](Encodings-inside-OCTET-STRINGs)).
+
+Overloads:
+
+| Call | Meaning |
+|------|---------|
+| `Decode(data)` | Any BER. |
+| `Decode(data, options)` | With `DecodeOptions`: `RequireDer` or `RequireCer` ([chapter 6](Strict-DER-and-CER)), `NoData` ([chapter 7](Data-without-contents)). |
+| `Decode(data, options, maxDepth)` | With a nesting limit other than `Decoder.DefaultMaxDepth` (64, [chapter 8](Untrusted-data-and-errors)). |
+| `Decode(data, options, maxDepth, maxNodes)` | Also with a limit on the number of nodes ([chapter 8](Untrusted-data-and-errors)). |
+| `Decode(data, offset, count, options)` | A part of an array; with `maxDepth` and `maxNodes` too. Offsets of the nodes are counted from the start of the part. |
+| `Decode(memory, options)` | A `ReadOnlyMemory<byte>` (.NET 6 and later); with `maxDepth` and `maxNodes` too. |
+
+Indefinite lengths, constructed strings and long tag numbers are all decoded. Invalid data throws `Asn1ParseException` ([chapter 8](Untrusted-data-and-errors)).
+
+**Without copying.** The decoder copies the data once, so that the nodes never depend on the array it was given. `DecodeOptions.NoCopy` skips that copy: the nodes then refer to your array, which must not change while they are used.
+
+```csharp
+byte[] file = File.ReadAllBytes("large.der");
+Nodes nodes = Decoder.Decode(file, DecodeOptions.NoCopy);              // no second copy of the file
+Nodes part = Decoder.Decode(file, 128, 4096, DecodeOptions.NoCopy);    // a value inside a larger buffer
+```
+
+The option works wherever `DecodeOptions` are taken: `Asn1Schema.Decode`, generated classes, `TryParseSubNodes`. A `ReadOnlyMemory<byte>` that is not an array (native or pooled memory) is always copied, because the nodes need an array.
+
+**Only what is looked at.** The decoder reads every node of the data. With `DecodeOptions.Lazy` it reads the first level, and the inner nodes of a node are read the first time `Nodes` is asked for: decoding large data costs what is looked at, not all of it.
+
+```csharp
+Nodes nodes = Decoder.Decode(file, DecodeOptions.Lazy);    // the first level alone
+Node entry = nodes[0].Nodes![4];                           // the second level is read here
+Nodes fields = entry.Nodes!;                               // and the inner nodes of this one here: the others are not read
+```
+
+Once read, the nodes are those of decoding without the option, and a node gives the same inner nodes every time, also to several threads. Data that is not valid is found when the part that is not valid is read: the exceptions are the same (`Asn1ParseException`, `UnexpectedEndOfStreamException`), but they come from `Nodes`, and from what reads it (searches, the encoder), instead of from `Decode`. So a part that is never read is never checked, also with `RequireDer` and `RequireCer`, and its nodes are not counted in the maximum number of nodes. The nodes inside an indefinite-length encoding are read with it, to find where it ends; a check that needs the inner nodes of a node (the order of a SET, the segments of a constructed string) reads them. With a schema (`Asn1Schema.Decode`, generated classes) every node that is needed is read at once: there the option has no effect.
