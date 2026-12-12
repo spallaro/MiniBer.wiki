@@ -1,4 +1,8 @@
+*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial, and what differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript).*
+
 `Asn1Schema.Decode` reads data as a value of a type and gives an `Asn1Element`: named fields, typed values, and the node each value came from.
+
+**C#**
 
 ```csharp
 // data: the order encoded in chapter 13.
@@ -16,25 +20,44 @@ string? paidWith = order["payment"]!.Choice;            // "cash"
 string code = order.Get("items")!.Items[1]["code"]!.Text; // "B-200"
 ```
 
-`Decode` also takes an `Asn1Type` instead of the type name. `Decode(node, type)` decodes a node already decoded, e.g. one of the nodes `TryParseSubNodes` gave for the contents of an OCTET STRING; `Decode(node, type, options)` does it with `RequireDer`, `RequireCer` or `CheckConstraints`, for the rules that need the schema.
+**JavaScript / TypeScript**
+
+```ts
+// data: the order encoded in chapter 13.
+const order = shop.decode(data, "Order", DecodeOptions.RequireDer);
+
+const id = order.field("id").number;                    // 42 (integer: 42n)
+const customer = order.field("customer").text;          // "Mario Rossi"
+const express = order.field("express").boolean;         // false, from the DEFAULT (isDefault is true)
+const status = order.field("status").namedValue;        // "shipped" (number: 1)
+for (const item of order.field("items").items) {
+    console.log(`${item.field("code").text} x${item.field("quantity").number}`); // A-100 x2, B-200 x1
+}
+const paidWith = order.field("payment").choice;         // "cash"
+const code = order.get("items").items[1].field("code").text; // "B-200"
+```
+
+`Decode` also takes an `Asn1Type` instead of the type name. `Decode(node, type)` (JavaScript: `decodeNode(node, type)`) decodes a node already decoded, e.g. one of the nodes `TryParseSubNodes` gave for the contents of an OCTET STRING; `Decode(node, type, options)` does it with `RequireDer`, `RequireCer` or `CheckConstraints`, for the rules that need the schema.
 
 What an `Asn1Element` gives:
 
-| Member | Meaning |
-|--------|---------|
-| `Name` | The component name, or the type name for the outermost element. |
-| `Type`, `Definition`, `Kind` | The type at this position (with its tag), the resolved definition, its kind. |
-| `Node` | The node the value came from, with its `Offset`. |
-| `Value` | The value as an object: `bool`, `BigInteger` (INTEGER and ENUMERATED), `string`, `byte[]`, `BitString`, `DateTimeOffset`, a `Node` for ANY and open types; `null` for NULL and for constructed types. |
-| `Boolean`, `Integer`, `Int32`, `Int64`, `Text`, `Bytes`, `Bits`, `ObjectIdentifier`, `Time` | The value, typed. The wrong one throws `InvalidOperationException`: `customer is UTF8String, not BOOLEAN.` `Int32` and `Int64` throw `Asn1ParseException` when the INTEGER in the data doesn't fit them. |
-| `NamedValue`, `NamedBits` | The name of an INTEGER or ENUMERATED value; the names of the bits set in a BIT STRING. |
-| `Fields`, `this[name]` | SEQUENCE and SET components; `this[name]` is `null` for a name that doesn't exist. |
-| `Items` | SEQUENCE OF and SET OF elements. |
-| `Choice`, `Chosen` | The name of the chosen CHOICE alternative and its element. |
-| `IsDefault` | `true` for an absent component given with its DEFAULT value. |
-| `DefinedValue` | The value decoded with the type found for it: of an ANY DEFINED BY or an open type, and the value inside an OCTET STRING with `CONTAINING` (see below). |
-| `UnknownExtensions` | Components of later versions of the type, as nodes. |
-| `Get("a.b.c")` | An element by path; `null` if a step is missing. CHOICE alternatives are steps too: `order.Get("payment.cash")`. |
+| C# | JavaScript / TypeScript | Meaning |
+|----|-------------------------|---------|
+| `Name` | `name` | The component name, or the type name for the outermost element. |
+| `Type`, `Definition`, `Kind` | `type`, `definition`, `kind` | The type at this position (with its tag), the resolved definition, its kind. |
+| `Node` | `node` | The node the value came from, with its `Offset`. |
+| `Value` | `value` | The value as an object. C#: `bool`, `BigInteger` (INTEGER and ENUMERATED), `string`, `byte[]`, `BitString`, `DateTimeOffset`. JavaScript: `boolean`, `bigint`, `string`, `Uint8Array`, `BitString`, `Asn1Time`. In both a `Node` for ANY and open types, and `null` for NULL and for constructed types. |
+| `Boolean`, `Text`, `Bytes`, `Bits`, `ObjectIdentifier`, `Real` | `boolean`, `text`, `bytes`, `bits`, `objectIdentifier`, `real` | The value, typed. The wrong one throws `InvalidOperationException` (JavaScript: `TypeError`): `customer is UTF8String, not BOOLEAN.` |
+| `Integer`, `Int32`, `Int64` | `integer`, `number` | An INTEGER or ENUMERATED: C# as `BigInteger`, `int` or `long`; JavaScript as `bigint` or `number`. `Int32`, `Int64` and `number` throw `Asn1ParseException` (`Asn1ParseError`) when the value in the data doesn't fit them. |
+| `Time` | `time` | A `DateTimeOffset`; JavaScript: an `Asn1Time` ([chapter 5](Reading-values)). |
+| `NamedValue`, `NamedBits` | `namedValue`, `namedBits` | The name of an INTEGER or ENUMERATED value; the names of the bits set in a BIT STRING. |
+| `Fields`, `this[name]` | `fields`, `field(name)` | SEQUENCE and SET components; `element["name"]` (`element.field("name")`) is `null` for a name that doesn't exist. |
+| `Items` | `items` | SEQUENCE OF and SET OF elements. |
+| `Choice`, `Chosen` | `choice`, `chosen` | The name of the chosen CHOICE alternative and its element. |
+| `IsDefault` | `isDefault` | `true` for an absent component given with its DEFAULT value. |
+| `DefinedValue` | `definedValue` | The value decoded with the type found for it: of an ANY DEFINED BY or an open type, and the value inside an OCTET STRING with `CONTAINING` (see below). |
+| `UnknownExtensions` | `unknownExtensions` | Components of later versions of the type, as nodes. |
+| `Get("a.b.c")` | `get("a.b.c")` | An element by path; `null` if a step is missing. CHOICE alternatives are steps too: `order.Get("payment.cash")`. |
 
 `Text` also works on time types, giving the encoded text (`20600101000000Z`). `ToString()` gives the whole value in a notation close to ASN.1, for logs and debugging; an INTEGER longer than 64 octets is written as its size (`<INTEGER, 300000 bytes>`).
 
@@ -46,18 +69,38 @@ What an `Asn1Element` gives:
 
 **Strict rules.** With `RequireDer`/`RequireCer`, the rules that need the schema are checked too: contents of implicitly tagged values, DEFAULT values not encoded, named-bit BIT STRINGs without trailing zero bits (unless a SIZE constraint applies), SET components in tag order and SET OF components in encoding order, also under implicit tags (e.g. CMS `signedAttrs`). An INTEGER must also be within its value range: `INTEGER (1..1000)` rejects 5000 with `the INTEGER is out of the range (1..1000)`. Only single ranges are interpreted, with numbers, `MIN`, `MAX` or INTEGER value references as bounds, at the position and through references; extensible ranges (`(1..10, ...)`), unions and the other constraints are not.
 
+**C#**
+
 ```csharp
 // S ::= SEQUENCE { a INTEGER, b BOOLEAN DEFAULT FALSE }, AUTOMATIC TAGS, with b written as FALSE.
 schema.Decode([0x30, 0x06, 0x80, 0x01, 0x01, 0x81, 0x01, 0x00], "S", DecodeOptions.RequireDer);
 // Asn1ParseException: S.b: Not valid DER: a value equal to the DEFAULT must not be encoded (11.5) (offset 5).
 ```
 
+**JavaScript / TypeScript**
+
+```ts
+// S ::= SEQUENCE { a INTEGER, b BOOLEAN DEFAULT FALSE }, AUTOMATIC TAGS, with b written as FALSE.
+schema.decode(Uint8Array.of(0x30, 0x06, 0x80, 0x01, 0x01, 0x81, 0x01, 0x00), "S", DecodeOptions.RequireDer);
+// Asn1ParseError: S.b: Not valid DER: a value equal to the DEFAULT must not be encoded (11.5) (offset 5).
+```
+
 **Constraints.** `DecodeOptions.CheckConstraints` checks the values against the constraints of their types, with or without a strict option:
+
+**C#**
 
 ```csharp
 // Key ::= OCTET STRING (SIZE (16)), given 2 octets.
 schema.Decode(data, "Key", DecodeOptions.CheckConstraints);
 // Asn1ParseException: Key: the size 2 is not allowed by the constraint (SIZE (16)) (offset 0).
+```
+
+**JavaScript / TypeScript**
+
+```ts
+// Key ::= OCTET STRING (SIZE (16)), given 2 octets.
+schema.decode(data, "Key", DecodeOptions.CheckConstraints);
+// Asn1ParseError: Key: the size 2 is not allowed by the constraint (SIZE (16)) (offset 0).
 ```
 
 | Constraint | Example | Checked on |
@@ -72,14 +115,16 @@ schema.Decode(data, "Key", DecodeOptions.CheckConstraints);
 * Bounds and single values can be numbers, strings of one character, `MIN`, `MAX`, the named numbers of the type or the items of the ENUMERATED (`Level (low..mid)`, `Color (red | green)`), and the names of INTEGER or OBJECT IDENTIFIER values; a named number comes before a value with the same name. Constraints written at the position and at the types it refers to are all checked.
 * The message says what was not allowed: `Plate: the character '1' is not allowed by the constraint (SIZE (2..4) ^ FROM ("A".."Z"))`.
 * Only a definite violation rejects a value. What can't be decided is accepted: values outside the root of an extensible constraint (`(1..10, ...)`: they may come from a later version), `PATTERN`, user-defined (`CONSTRAINED BY`), contents (`CONTAINING`) and table constraints, and any text the parser doesn't understand.
-* Generated classes take the option too: `Order.Decode(data, DecodeOptions.CheckConstraints)`. Without a schema (`Decoder.Decode`) it has no effect.
-* When encoding, the same check is asked with a fourth argument: `schema.Encode("Order", value, EncodingRules.Der, checkConstraints: true)` throws `ArgumentException` for a value its constraints don't allow.
+* Generated code takes the option too ([chapter 14](Generated-code)): `Order.Decode(data, DecodeOptions.CheckConstraints)`. Without a schema (`Decoder.Decode`) it has no effect.
+* When encoding, the same check is asked with a fourth argument: `schema.Encode("Order", value, EncodingRules.Der, checkConstraints: true)` (JavaScript: `schema.encode("Order", value, EncodingRules.Der, true)`) throws `ArgumentException` (`RangeError`) for a value its constraints don't allow.
 
-**REAL.** `Real` reads a REAL as a `double`: `element["weight"]!.Real` (`Value` is the node of the REAL). With `RequireDer` or `RequireCer` its encoding must be the canonical one: base 2, an odd mantissa, the exponent in the fewest octets.
+**REAL.** `Real` reads a REAL as a `double` (JavaScript: a `number`): `element["weight"]!.Real` (`Value` is the node of the REAL). With `RequireDer` or `RequireCer` its encoding must be the canonical one: base 2, an odd mantissa, the exponent in the fewest octets.
 
-**DATE, TIME-OF-DAY, DATE-TIME.** Their value is the text (`Text`); `Time` reads a DATE (at midnight) and a DATE-TIME as a `DateTimeOffset` with offset 0, and `TimeOfDay` a TIME-OF-DAY as a `TimeSpan`. The digits are read with or without the separators of the value notation (`1985-11-06` or `19851106`). To encode them, give the text. DURATION is text only.
+**DATE, TIME-OF-DAY, DATE-TIME.** Their value is the text (`Text`); `Time` reads a DATE (at midnight) and a DATE-TIME as a `DateTimeOffset` with offset 0 (JavaScript: an `Asn1Time`), and `TimeOfDay` a TIME-OF-DAY as a `TimeSpan` (JavaScript: the seconds since midnight, a `number`). The digits are read with or without the separators of the value notation (`1985-11-06` or `19851106`). To encode them, give the text. DURATION is text only.
 
-**ANY DEFINED BY.** Without more information, an ANY value stays a node (`Value` is a `Node`). Pass `definedBy`, a table from the value of the identifying component (an OBJECT IDENTIFIER, or an INTEGER as text) to a type, to decode it:
+**ANY DEFINED BY.** Without more information, an ANY value stays a node (`Value` is a `Node`). Pass `definedBy`, a table from the value of the identifying component (an OBJECT IDENTIFIER, or an INTEGER as text) to a type, to decode it. In C# it is a dictionary and an argument of `Decode`; in JavaScript an object or a `Map`, given in the settings beside the options and the limits:
+
+**C#**
 
 ```csharp
 Asn1Schema alg = Asn1Schema.Parse(@"A DEFINITIONS ::= BEGIN
@@ -96,7 +141,23 @@ Asn1Element a = alg.Decode(data, "AlgorithmIdentifier", definedBy: parameters);
 string curve = a["parameters"]!.DefinedValue!.ObjectIdentifier; // "1.2.840.10045.3.1.7"
 ```
 
+**JavaScript / TypeScript**
+
+```ts
+const alg = Asn1Schema.parse(`A DEFINITIONS ::= BEGIN
+    AlgorithmIdentifier ::= SEQUENCE { algorithm OBJECT IDENTIFIER, parameters ANY DEFINED BY algorithm OPTIONAL }
+    Curve ::= OBJECT IDENTIFIER
+END`);
+
+const a = alg.decode(data, "AlgorithmIdentifier", {
+    definedBy: { "1.2.840.10045.2.1": alg.getType("Curve") },      // id-ecPublicKey: the parameters are a curve
+});
+const curve = a.field("parameters").definedValue.objectIdentifier; // "1.2.840.10045.3.1.7"
+```
+
 **Types found in the object sets.** Modules written with information objects (as those of RFC 5912) say themselves which type goes with which identifier: no table is needed. The value of an open type with a table constraint is decoded with the type the object set gives for the identifying component, and so is the value inside an `OCTET STRING (CONTAINING ...)`:
+
+**C#**
 
 ```csharp
 Asn1Schema pkix = Asn1Schema.Parse(@"M DEFINITIONS ::= BEGIN
@@ -118,13 +179,37 @@ byte[] bytes = extension["extnValue"]!.Bytes;                      // the OCTET 
 bool ca = extension["extnValue"]!.DefinedValue!["cA"]!.Boolean;    // the BasicConstraints inside it
 ```
 
+**JavaScript / TypeScript**
+
+```ts
+const pkix = Asn1Schema.parse(`M DEFINITIONS ::= BEGIN
+    EXTENSION ::= CLASS { &id OBJECT IDENTIFIER UNIQUE, &ExtnType }
+        WITH SYNTAX { SYNTAX &ExtnType IDENTIFIED BY &id }
+    Extension ::= SEQUENCE {
+        extnID     EXTENSION.&id({CertExtensions}),
+        critical   BOOLEAN DEFAULT FALSE,
+        extnValue  OCTET STRING (CONTAINING EXTENSION.&ExtnType({CertExtensions}{@extnID}))
+    }
+    ext-BasicConstraints EXTENSION ::= { SYNTAX BasicConstraints IDENTIFIED BY { 2 5 29 19 } }
+    CertExtensions EXTENSION ::= { ext-BasicConstraints, ... }
+    BasicConstraints ::= SEQUENCE { cA BOOLEAN DEFAULT FALSE, pathLenConstraint INTEGER (0..MAX) OPTIONAL }
+END`);
+
+const extension = pkix.decode(data, "Extension");
+const id = extension.field("extnID").objectIdentifier;                    // "2.5.29.19"
+const bytes = extension.field("extnValue").bytes;                         // the OCTET STRING, as always
+const ca = extension.field("extnValue").definedValue.field("cA").boolean; // the BasicConstraints inside it
+```
+
 `Value` (and `Bytes`) is what it was: the node of an open type, the bytes of an OCTET STRING. `DefinedValue` is the value read with the type found, or null when there is none: an identifier the set doesn't have, an object without that type. The same holds for `values SET OF ATTRIBUTE.&Type({Set}{@type})` (each item has its `DefinedValue`), for a contents constraint with a plain type (`OCTET STRING (CONTAINING BasicConstraints)`, also on a BIT STRING of whole octets), and inside parameterized types (`Extensions{{CertExtensions}}`). A `definedBy` table given to `Decode` is asked first, also for open types.
 
 `FromJson` and `FromXml` read these values back: the type is found the same way, from the identifying component, wherever it is in the text. Where a value is expected, the hexadecimal digits of an encoding are still read (in JSON, when the type has no values that are strings: there a string is the value).
 
 A value that is not of the type found doesn't stop decoding: `DefinedValue` stays null. With `DecodeOptions.CheckConstraints` it is an error, as is an identifier that is not in an object set without `...`. Contents constraints inside one another are followed for 16 levels.
 
-**With the dynamic keyword.** `AsDynamic()` gives the same value for C# `dynamic`: components are read as members, and give plain values instead of elements.
+**With the dynamic keyword (C#).** `AsDynamic()` gives the same value for C# `dynamic`: components are read as members, and give plain values instead of elements.
+
+**C#**
 
 ```csharp
 dynamic order = shop.Decode(data, "Order").AsDynamic()!;
@@ -159,7 +244,26 @@ string? paidWith = order.payment?.Choice; // "cash"; order.payment is null when 
 * `Asn1Dynamic` has two members of its own: `Choice`, the name of the chosen alternative of a CHOICE, and `Element`, the `Asn1Element` behind it (to encode the value again, or to reach the node and the type).
 * This part is optional, and has a cost: nothing is checked at compile time, and `dynamic` doesn't work in applications published with Native AOT (the compiler warns, IL3050, where `AsDynamic()` is called). On .NET Framework the project needs a reference to `Microsoft.CSharp`, as for any use of `dynamic`. The rest of the library doesn't depend on it.
 
+**As plain values (JavaScript / TypeScript).** `Asn1Codec` gives the value of a type as plain objects, arrays, strings and numbers, and takes the same to encode:
+
+```ts
+const codec = new Asn1Codec(shop, "Order");
+const order = codec.decode(data);
+
+order.customer                            // "Mario Rossi"
+order.express                             // false, from the DEFAULT
+order.status                              // "shipped": an ENUMERATED is the name of its item
+order.items[1].code                       // "B-200"
+"cash" in order.payment                   // true: a CHOICE is an object with one member, the alternative
+
+const again = codec.encode({ ...order, customer: "Anna Bianchi" });
+```
+
+The values are those of the TypeScript types of [chapter 14](Generated-code), which describe them to the compiler: the table "ASN.1 and TypeScript" there says what each type gives. `fromElement(element)` gives the plain value of an element already decoded.
+
 **A real example: an X.509 certificate**, with the RFC 5280 modules:
+
+**C#**
 
 ```csharp
 Asn1Schema pkix = Asn1Schema.Parse(
@@ -177,4 +281,20 @@ foreach (Asn1Element extension in certificate.Get("tbsCertificate.extensions")!.
 }
 ```
 
-Values of open types (information object fields: see "Types found in the object sets" below), of types from modules not given, of EXTERNAL and EMBEDDED PDV are kept as nodes. The other constraints are checked with `DecodeOptions.CheckConstraints` (below), and when encoding only if asked. The character sets of PrintableString, IA5String and the like are checked only with `RequireDer`/`RequireCer` ([chapter 6](Strict-DER-and-CER)), also under implicit tags. An OPTIONAL ANY or open type followed by other components takes the next value, whatever its tag.
+**JavaScript / TypeScript**
+
+```ts
+// explicit88, implicit88: the texts of PKIX1Explicit88.asn and PKIX1Implicit88.asn; der: the certificate
+const pkix = Asn1Schema.parse(explicit88, implicit88);
+
+const certificate = pkix.decode(der, "Certificate", DecodeOptions.RequireDer);
+
+const version = certificate.get("tbsCertificate.version").number;                // 2 (namedValue: "v3")
+const notAfter = certificate.get("tbsCertificate.validity.notAfter").time.date;  // through the Time CHOICE
+for (const extension of certificate.get("tbsCertificate.extensions").items) {
+    const id = extension.field("extnID").objectIdentifier;
+    const critical = extension.field("critical").boolean;                        // FALSE if absent (isDefault)
+}
+```
+
+Values of open types (information object fields: see "Types found in the object sets" above), of types from modules not given, of EXTERNAL and EMBEDDED PDV are kept as nodes. The other constraints are checked with `DecodeOptions.CheckConstraints` (above), and when encoding only if asked. The character sets of PrintableString, IA5String and the like are checked only with `RequireDer`/`RequireCer` ([chapter 6](Strict-DER-and-CER)), also under implicit tags. An OPTIONAL ANY or open type followed by other components takes the next value, whatever its tag.

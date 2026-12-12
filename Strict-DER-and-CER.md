@@ -1,4 +1,8 @@
-By default the decoder accepts any BER. `DecodeOptions.RequireDer` and `DecodeOptions.RequireCer` reject data that breaks the DER or CER rules, with an `Asn1ParseException` naming the X.690 clause and the offset:
+*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial, and what differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript).*
+
+By default the decoder accepts any BER. `DecodeOptions.RequireDer` and `DecodeOptions.RequireCer` reject data that breaks the DER or CER rules, with an `Asn1ParseException` (JavaScript: `Asn1ParseError`) naming the X.690 clause and the offset; the messages are the same in the two libraries:
+
+**C#**
 
 ```csharp
 // BOOLEAN TRUE must be 0xFF in DER.
@@ -12,7 +16,21 @@ Decoder.Decode([0x30, 0x02, 0x05, 0x00], DecodeOptions.RequireCer);
 // Asn1ParseException: Not valid CER: constructed encodings must use the indefinite length form (9.1) (offset 0).
 ```
 
-`RequireDer | RequireCer` throws `ArgumentException`.
+**JavaScript / TypeScript**
+
+```ts
+// BOOLEAN TRUE must be 0xFF in DER.
+decode(Uint8Array.of(0x01, 0x01, 0x01), DecodeOptions.RequireDer);
+// Asn1ParseError: Not valid DER: BOOLEAN TRUE must be 0xFF, found 0x01 (11.1) (offset 0).
+
+decode(Uint8Array.of(0x30, 0x80, 0x05, 0x00, 0x00, 0x00), DecodeOptions.RequireDer);
+// Asn1ParseError: Not valid DER: lengths must use the definite form (10.1) (offset 0).
+
+decode(Uint8Array.of(0x30, 0x02, 0x05, 0x00), DecodeOptions.RequireCer);
+// Asn1ParseError: Not valid CER: constructed encodings must use the indefinite length form (9.1) (offset 0).
+```
+
+`RequireDer | RequireCer` throws `ArgumentException` (JavaScript: `RangeError`).
 
 Checked rules:
 

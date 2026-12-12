@@ -1,6 +1,10 @@
+*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial, and what differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript).*
+
 Every BER value is a TLV: identifier octets (the **tag**: a class, a number, and whether the value is primitive or constructed), length octets, and the contents. A constructed value contains other TLVs.
 
 `Tag` identifies a value by class and number, the way ASN.1 writes it:
+
+**C#**
 
 ```csharp
 Tag.Context(0)                          // [0]
@@ -10,7 +14,17 @@ Tag.Universal(UniversalTypes.Utf8String) // [UNIVERSAL 12], same as Tag.Utf8Stri
 new Tag(Classes.ContextSpecific, 3)     // [3]
 ```
 
-`ToString()` gives exactly that notation. Tags are values: `==` compares class and number. Constants exist for the common universal types: `Tag.Boolean`, `Integer`, `BitString`, `OctetString`, `Null`, `ObjectIdentifier`, `Enumerated`, `Utf8String`, `Sequence`, `Set`, `PrintableString`, `IA5String`, `UtcTime`, `GeneralizedTime`, `BmpString`.
+**JavaScript / TypeScript**
+
+```ts
+Tag.context(0)                            // [0]
+Tag.application(1)                        // [APPLICATION 1]
+Tag.private(2)                            // [PRIVATE 2]
+Tag.universal(UniversalTypes.Utf8String)  // [UNIVERSAL 12], same as Tag.utf8String
+new Tag(Classes.ContextSpecific, 3)       // [3]
+```
+
+`ToString()` gives exactly that notation. Tags are values: `==` compares class and number (JavaScript: `a.equals(b)`), and `Class` and `Number` give them (JavaScript: `tagClass` and `number`). Constants exist for the common universal types: `Tag.Boolean`, `Integer`, `BitString`, `OctetString`, `Null`, `ObjectIdentifier`, `Enumerated`, `Utf8String`, `Sequence`, `Set`, `PrintableString`, `IA5String`, `UtcTime`, `GeneralizedTime`, `BmpString`.
 
 The enums behind them:
 
@@ -24,9 +38,9 @@ A decoded value is a `Node`. Its main properties:
 
 | Property | Meaning |
 |----------|---------|
-| `Tag`, `Class`, `TagNumber` | The tag. `TagNumber` alone ignores the class. |
+| `Tag`, `Class`, `TagNumber` | The tag. `TagNumber` alone ignores the class. In JavaScript `Class` is `tagClass`, as `class` is a word of the language. |
 | `ContentType`, `IsConstructed` | Primitive or constructed. |
-| `Contents` | The contents octets. For a constructed node, the encoding of its inner nodes. |
+| `Contents` | The contents octets (`byte[]`; JavaScript: `Uint8Array`). For a constructed node, the encoding of its inner nodes. |
 | `Nodes` | The inner nodes of a constructed node (`null` for a primitive one). |
 | `Length` | The length of the contents. |
 | `IdentifierOctets`, `LengthOctets` | The octets as they were in the data, read-only. |

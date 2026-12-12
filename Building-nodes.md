@@ -1,4 +1,8 @@
+*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial, and what differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript).*
+
 Factory methods on `Node` build nodes with canonical (DER) contents:
+
+**C#**
 
 ```csharp
 // AlgorithmIdentifier { rsaEncryption, NULL }, plus an implicitly tagged integer.
@@ -9,26 +13,41 @@ Node node = Node.Sequence(
     Node.Integer(5).Implicit(Tag.Context(0)));
 ```
 
-| Factory method | ASN.1 type |
-|----------------|------------|
-| `Node.Boolean(bool)` | BOOLEAN |
-| `Node.Integer(long)`, `Node.Integer(BigInteger)` | INTEGER (`-129` is `02 02 FF 7F`) |
-| `Node.Enumerated(int)` | ENUMERATED |
-| `Node.Null()` | NULL |
-| `Node.Real(double)` | REAL, in the form DER and CER require: base 2 (`1.5` is `09 03 80 FF 03`), special octets for infinities, NaN and minus zero |
-| `Node.BitString(BitString)`, `Node.BitString(byte[] bytes, int unusedBits = 0)` | BIT STRING |
-| `Node.OctetString(byte[])` | OCTET STRING |
-| `Node.ObjectIdentifier(string)`, `Node.RelativeObjectIdentifier(string)` | OBJECT IDENTIFIER, RELATIVE-OID |
-| `Node.Utf8String`, `Node.PrintableString`, `Node.IA5String` | Character strings (`ArgumentException` for a character the type can't hold, an unpaired surrogate included) |
-| `Node.String(UniversalTypes type, string)` | Any character string type, checked against its character set (`ArgumentException` otherwise) |
-| `Node.UtcTime(DateTimeOffset)`, `Node.GeneralizedTime(DateTimeOffset)` | Times, written in UTC (`Z`); UTCTime only for years 1950 to 2049 |
-| `Node.Sequence(...)`, `Node.Set(...)`, `Node.SetOf(...)` | SEQUENCE (also SEQUENCE OF), SET, SET OF |
-| `Node.Create(Tag, byte[] contents)` | Any primitive value |
-| `Node.Create(Tag, params Node[] nodes)` | Any constructed value |
+**JavaScript / TypeScript**
 
-The constructed factories take `params Node[]` or `IEnumerable<Node>`.
+```ts
+// AlgorithmIdentifier { rsaEncryption, NULL }, plus an implicitly tagged integer.
+const node = Node.sequence(
+    Node.sequence(
+        Node.objectIdentifier("1.2.840.113549.1.1.1"),
+        Node.null()),
+    Node.integer(5).implicit(Tag.context(0)));
+```
+
+| C# | JavaScript / TypeScript | ASN.1 type |
+|----|-------------------------|------------|
+| `Node.Boolean(bool)` | `Node.boolean(boolean)` | BOOLEAN |
+| `Node.Integer(long)`, `Node.Integer(BigInteger)` | `Node.integer(bigint \| number)` | INTEGER (`-129` is `02 02 FF 7F`) |
+| `Node.Enumerated(int)` | `Node.enumerated(number)` | ENUMERATED |
+| `Node.Null()` | `Node.null()` | NULL |
+| `Node.Real(double)` | `Node.real(number)` | REAL, in the form DER and CER require: base 2 (`1.5` is `09 03 80 FF 03`), special octets for infinities, NaN and minus zero |
+| `Node.BitString(BitString)`, `Node.BitString(byte[] bytes, int unusedBits = 0)` | `Node.bitString(BitString)`, `Node.bitString(Uint8Array, unusedBits?)` | BIT STRING |
+| `Node.OctetString(byte[])` | `Node.octetString(Uint8Array)` | OCTET STRING |
+| `Node.ObjectIdentifier(string)`, `Node.RelativeObjectIdentifier(string)` | `Node.objectIdentifier(string)`, `Node.relativeObjectIdentifier(string)` | OBJECT IDENTIFIER, RELATIVE-OID |
+| `Node.Utf8String`, `Node.PrintableString`, `Node.IA5String` | `Node.utf8String`, `Node.printableString`, `Node.ia5String` | Character strings (an error for a character the type can't hold, an unpaired surrogate included) |
+| `Node.String(UniversalTypes type, string)` | `Node.string(UniversalTypes, string)` | Any character string type, checked against its character set |
+| `Node.UtcTime(DateTimeOffset)`, `Node.GeneralizedTime(DateTimeOffset)` | `Node.utcTime(Date \| Asn1Time)`, `Node.generalizedTime(Date \| Asn1Time)` | Times, written in UTC (`Z`); UTCTime only for years 1950 to 2049 |
+| `Node.Sequence(...)`, `Node.Set(...)`, `Node.SetOf(...)` | `Node.sequence(...)`, `Node.set(...)`, `Node.setOf(...)` | SEQUENCE (also SEQUENCE OF), SET, SET OF |
+| `Node.Create(Tag, byte[] contents)` | `Node.create(Tag, Uint8Array)` | Any primitive value |
+| `Node.Create(Tag, params Node[] nodes)` | `Node.create(Tag, ...nodes)` | Any constructed value |
+
+A value a factory can't take (a character its string type doesn't allow, a year UTCTime can't write) throws `ArgumentException` in C# and `RangeError` in JavaScript.
+
+The constructed factories take the nodes as arguments, or a collection of them (`IEnumerable<Node>`; JavaScript: any iterable).
 
 Tags:
+
+**C#**
 
 ```csharp
 Node.Integer(5).Implicit(Tag.Context(0)); // [0] IMPLICIT INTEGER: 80 01 05
@@ -37,9 +56,20 @@ Node.Create(Tag.Application(5), [0x01, 0x02]);            // 45 02 01 02
 Node.Create(Tag.Private(3), Node.Null(), Node.Boolean(false)); // E3 05 05 00 01 01 00
 ```
 
+**JavaScript / TypeScript**
+
+```ts
+Node.integer(5).implicit(Tag.context(0)); // [0] IMPLICIT INTEGER: 80 01 05
+Node.integer(5).explicit(Tag.context(1)); // [1] EXPLICIT INTEGER: A1 03 02 01 05
+Node.create(Tag.application(5), Uint8Array.of(0x01, 0x02));    // 45 02 01 02
+Node.create(Tag.private(3), Node.null(), Node.boolean(false)); // E3 05 05 00 01 01 00
+```
+
 `Implicit` returns a copy with the tag replaced; `Explicit` wraps the node in a constructed one. `Node.Create(tag, contents)` copies the contents.
 
 **Changing a tree.** Nodes don't change, so a change is a new node. `WithContents(bytes)` gives a primitive node with the same tag and other contents; `WithNodes(nodes)` a constructed node with the same tag and other inner nodes, with the length and the contents that follow from them. The node they are called on stays as it was.
+
+**C#**
 
 ```csharp
 Node tree = Decoder.Decode(data)[0];                       // SEQUENCE { [0] { 5 }, SET { 7 } }
@@ -52,9 +82,31 @@ Node changed = tree.WithNodes(
 byte[] der = Encoder.Encode(changed);                      // 30 0E A0 03 02 01 05 31 07 02 01 09 02 02 01 2C
 ```
 
+**JavaScript / TypeScript**
+
+```ts
+const tree = decode(data).get(0);                          // SEQUENCE { [0] { 5 }, SET { 7 } }
+const set = tree.nodes.get(1);
+
+const changed = tree.withNodes(
+    tree.nodes.get(0),                                     // kept: nodes can be shared between trees
+    set.withNodes(set.nodes.get(0).withContents(Uint8Array.of(0x09)), Node.integer(300)));
+
+const der = encode(changed);                               // 30 0E A0 03 02 01 05 31 07 02 01 09 02 02 01 2C
+```
+
 `Set` and `SetOf` differ only in the order DER and CER give them: SET components by tag, SET OF components by encoding.
+
+**C#**
 
 ```csharp
 Node.SetOf(Node.Integer(300), Node.Integer(2)); // DER: 31 07 02 01 02 02 02 01 2C
 Node.Set(Node.Utf8String("a"), Node.Boolean(true)); // DER: 31 06 01 01 FF 0C 01 61
+```
+
+**JavaScript / TypeScript**
+
+```ts
+Node.setOf(Node.integer(300), Node.integer(2));     // DER: 31 07 02 01 02 02 02 01 2C
+Node.set(Node.utf8String("a"), Node.boolean(true)); // DER: 31 06 01 01 FF 0C 01 61
 ```

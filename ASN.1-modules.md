@@ -1,3 +1,5 @@
+*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial, and what differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript).*
+
 `Asn1Schema.Parse` reads ASN.1 module text (X.680) and resolves it: references and imports between the given modules, `COMPONENTS OF`, tags (`EXPLICIT`, `IMPLICIT` and `AUTOMATIC TAGS`), `OBJECT IDENTIFIER` and `INTEGER` values. The next chapters use this module, saved as `Shop.asn`:
 
 ```asn1
@@ -18,6 +20,8 @@ Shop DEFINITIONS AUTOMATIC TAGS ::= BEGIN
 END
 ```
 
+**C#**
+
 ```csharp
 using MiniBer.Schema;
 
@@ -32,7 +36,20 @@ foreach (Asn1Component c in order.Components)
 string oid = shop.GetValue("id-shop").Value.ObjectIdentifier!; // "1.2.380.1"
 ```
 
-`Parse` takes one or more texts (`params string[]` or `IEnumerable<string>`), each with one or more modules: modules that import from each other must be parsed together.
+**JavaScript / TypeScript**
+
+```ts
+const shop = Asn1Schema.parse(shopText);   // shopText: the text of Shop.asn
+
+const order = shop.getType("Order");      // or "Shop.Order"
+for (const c of order.components) {
+    console.log(String(c)); // id [0] IMPLICIT INTEGER, customer [1] IMPLICIT UTF8String, express [2] IMPLICIT BOOLEAN DEFAULT FALSE, ...
+}
+
+const oid = shop.getValue("id-shop").value.objectIdentifier; // "1.2.380.1"
+```
+
+`Parse` takes one or more texts (`params string[]` or `IEnumerable<string>`; JavaScript: strings, or arrays of strings), each with one or more modules: modules that import from each other must be parsed together. The library reads no files: the text of a module is given as a string, read however the program reads its files.
 
 The model, to explore a schema:
 
@@ -47,6 +64,8 @@ The model, to explore a schema:
 | `Asn1ClassField` | `Name` (without the `&`), `Kind` (`Asn1FieldKind`), `Type`, `TypeField`, `ClassName` and `Class`, `IsUnique`, `IsOptional`, `HasDefault`, `DefaultValue`, `DefaultType`, `CanBeAbsent` |
 | `Asn1Object` | `Name` (null if written in place), `Class`, `Module`, `Settings`, `object["field"]` (`Asn1FieldSetting`: `Field`, `Name`, `Type`, `Value`, `Object`, `ObjectSet`), `Line`, `Column` |
 | `Asn1ObjectSet` | `Name` (null if written in place), `Class`, `Module`, `Objects`, `IsExtensible`, `Find(field, objectIdentifier)`, `Line`, `Column` |
+
+In JavaScript and TypeScript the model is the same, with these differences: `Types`, `Values`, `Classes`, `Objects`, `ObjectSets` and `Imports` of a module are `Map`s by name; the setting of a field of an object is `object.get("field")`; the numbers of the model (`Number` of a value and of a named number) are `bigint`; and the enums are numbers, whose name is `Asn1TypeKind[type.kind]`.
 
 `shop.GetType("Status").NamedNumbers` gives `received(0), shipped(1), delivered(2)`; the `status` component of `Order` is a reference (`Kind` `Reference`, `ReferenceName` `Status`) that `Resolve()` turns into the ENUMERATED type.
 
@@ -66,6 +85,8 @@ Supported:
 * Parameterized types (X.683): `SIGNED{ToBeSigned} ::= SEQUENCE { ... }` is read where it is used (`Certificate ::= SIGNED{TBSCertificate}`), with what is given for its parameters: a type, a value, an object, an object set or a class (`AlgorithmIdentifier{SIGNATURE-ALGORITHM, {SignatureAlgorithms}}`, where the first parameter stands for a class and governs the second).
 
 An information object class describes the rows of a table, an information object is a row, and an object set is the table: in the modules of RFC 5912, the extensions a certificate can have, each with its identifier and the type of its value.
+
+**C#**
 
 ```csharp
 var pkix = Asn1Schema.Parse(@"
@@ -92,9 +113,37 @@ foreach (Asn1ClassField field in extension.Fields)
 bool unique = extension.GetField("&id")!.IsUnique;    // true: &id identifies the row
 ```
 
+**JavaScript / TypeScript**
+
+```ts
+const pkix = Asn1Schema.parse(`
+    M DEFINITIONS ::= BEGIN
+        EXTENSION ::= CLASS {
+            &id        OBJECT IDENTIFIER UNIQUE,
+            &ExtnType,
+            &Critical  BOOLEAN DEFAULT {TRUE | FALSE}
+        } WITH SYNTAX { SYNTAX &ExtnType IDENTIFIED BY &id [CRITICALITY &Critical] }
+
+        ext-KeyUsage EXTENSION ::= { SYNTAX KeyUsage IDENTIFIED BY { 2 5 29 15 } }
+        ext-BasicConstraints EXTENSION ::= { SYNTAX BasicConstraints IDENTIFIED BY { 2 5 29 19 } }
+        CertExtensions EXTENSION ::= { ext-KeyUsage | ext-BasicConstraints, ... }
+
+        KeyUsage ::= BIT STRING { digitalSignature(0), keyCertSign(5) }
+        BasicConstraints ::= SEQUENCE { cA BOOLEAN DEFAULT FALSE, pathLen INTEGER OPTIONAL }
+    END`);
+
+const extension = pkix.getClass("EXTENSION");
+for (const field of extension.fields) {
+    console.log(`${field.name}: ${Asn1FieldKind[field.kind]}`); // id: FixedTypeValue, ExtnType: Type, Critical: ValueSet
+}
+const unique = extension.getField("&id").isUnique;    // true: &id identifies the row
+```
+
 The kind of a field (`Asn1FieldKind`) is `Type` (`&Type`), `FixedTypeValue` (`&id OBJECT IDENTIFIER`), `VariableTypeValue` (`&value &Type`), `ValueSet` (`&Values INTEGER`), `VariableTypeValueSet` (`&Values &Type`), `Object` (`&algorithm ALGORITHM`) or `ObjectSet` (`&Algorithms ALGORITHM`).
 
 An object is read with the `WITH SYNTAX` of its class, or as a list of fields (`{ &id { 2 5 29 15 }, &ExtnType KeyUsage }`) if the class has none. It gives a setting for each field it writes: a type, a value, an object or an object set, as the kind of the field says.
+
+**C#**
 
 ```csharp
 Asn1Object keyUsage = pkix.GetObject("ext-KeyUsage");
@@ -108,9 +157,25 @@ Asn1Object? found = extensions.Find("id", "2.5.29.19");      // ext-BasicConstra
 Asn1Type? valueType = found?["ExtnType"]?.Type;              // BasicConstraints: the type of the value of that extension
 ```
 
+**JavaScript / TypeScript**
+
+```ts
+const keyUsage = pkix.getObject("ext-KeyUsage");
+const oid = keyUsage.get("id").value.objectIdentifier;       // "2.5.29.15"
+const type = keyUsage.get("ExtnType").type.resolve();        // the BIT STRING
+const given = keyUsage.get("Critical") !== null;             // false: left out (the DEFAULT of the class is not copied)
+
+const extensions = pkix.getObjectSet("CertExtensions");
+console.log(String(extensions));                             // { ext-KeyUsage | ext-BasicConstraints, ... }
+const found = extensions.find("id", "2.5.29.19");            // ext-BasicConstraints: the row with that identifier
+const valueType = found?.get("ExtnType")?.type;              // BasicConstraints: the type of the value of that extension
+```
+
 `Objects` of a set has each object once, those of the sets it names included (`{ OtherSet | ext-a }`) and those other objects give for a field (`{ sa-rsa.&smimeCaps | ... }`). Sets are joined with `|` or `UNION`, taken in common with `^` or `INTERSECTION`, taken away with `EXCEPT`, and grouped with parentheses: `{ (All EXCEPT ext-a) ^ Critical }`. `{ ALL EXCEPT ext-a }` is every object of the class that has a name in the modules given, without `ext-a`; such a set is open (`IsExtensible`), because objects that are not known can be met too. Two objects are the same if they have the same value in the `UNIQUE` field of their class. A parameterized object or object set is read where it is used, as a parameterized type is: `Pick{THING:one, THING:Others} THING ::= { one | Others }`, used as `{ Pick{a, {Rest}} }`; `IsExtensible` says whether the set ends with `...`, or is written with `ALL EXCEPT`. Objects and sets can be written in place, inside a set or in a field of another object: their `Name` is null. OBJECT IDENTIFIER and INTEGER values are resolved (`ObjectIdentifier`, `Number`); a value set (`&Critical`) is kept as written.
 
 A parameterized type is not a type by itself (`GetType("SIGNED")` doesn't find it): each use is a reference to the type read with those parameters, named after the parameterized type.
+
+**C#**
 
 ```csharp
 var signed = Asn1Schema.Parse(@"
@@ -123,6 +188,21 @@ var signed = Asn1Schema.Parse(@"
 Asn1Type order = signed.GetType("Order").Resolve()!;           // the SEQUENCE, with Name "SIGNED"
 Asn1Type items = order.Components[0].Type.Resolve()!;          // SEQUENCE OF UTF8String
 string? constraint = items.Constraint;                         // "SIZE (1..3)": the value given for max
+```
+
+**JavaScript / TypeScript**
+
+```ts
+const signed = Asn1Schema.parse(`
+    M DEFINITIONS ::= BEGIN
+        SIGNED{ToBeSigned} ::= SEQUENCE { toBeSigned ToBeSigned, algorithm OBJECT IDENTIFIER, signature BIT STRING }
+        Bounded{INTEGER:max, Element} ::= SEQUENCE SIZE (1..max) OF Element
+        Order ::= SIGNED{Bounded{3, UTF8String}}
+    END`);
+
+const order = signed.getType("Order").resolve();           // the SEQUENCE, with name "SIGNED"
+const items = order.components[0].type.resolve();          // SEQUENCE OF UTF8String
+const constraint = items.constraint;                       // "SIZE (1..3)": the value given for max
 ```
 
 The same type is read once for uses that give the same parameters, so a parameterized type can use itself (`List{T} ::= SEQUENCE { head T, tail List{T} OPTIONAL }`). Tags follow the module of the definition; what is given for a parameter is read in the module that gives it. Parameterized types that never stop expanding are refused (`Asn1SchemaException`).
@@ -139,6 +219,8 @@ A selection type (X.680 30), `number < Pick`, is the type of that alternative of
 
 Not supported, reported in `Asn1Schema.Diagnostics` without failing: MACRO. A `Type{...}` that is not understood, and a field of a class that is not there (`MISSING.&Type`, also in `INSTANCE OF MISSING`) or that is not a type or a value (`CLASS.&Set`, `CLASS.&object.&field`) become `Asn1TypeKind.OpenType`. A table constraint can name more components, which together say which object it is (`{@code, @version}`), and components of an outer type: `{@.id}` is of the innermost SEQUENCE or SET, each dot more goes one level out (`{@..header.kind}`), and without dots the nearest type that has the component is taken (`{@header.kind}`). `Asn1Type.DefinedBy` is the component when it is one alone, of the same type. Also skipped and reported: a class, an object or an object set that is not understood (the message says why), `ALL EXCEPT` in an object set, and object sets of a class that is not there. An object or a set that is named but not available is left out of the set or of the field that names it, and reported. Imports from modules that were not given are reported too: their type references have a null `Target`, and values depending on them have a null `ObjectIdentifier`/`Number`.
 
+**C#**
+
 ```csharp
 foreach (Asn1Diagnostic d in schema.Diagnostics)
 {
@@ -146,11 +228,28 @@ foreach (Asn1Diagnostic d in schema.Diagnostics)
 }
 ```
 
+**JavaScript / TypeScript**
+
+```ts
+for (const d of schema.diagnostics) {
+    console.log(String(d)); // Information object (set) Small is not supported: skipped. (module M, line 2, column 3)
+}
+```
+
 Syntax errors, unknown types and invalid values throw `Asn1SchemaException`, with module, line and column. So do types or values nested more than 100 levels, and a CHOICE that is one of its own alternatives without a tag in between (`A ::= CHOICE { x A, y INTEGER }`: no data could tell the levels apart):
+
+**C#**
 
 ```csharp
 Asn1Schema.Parse("M DEFINITIONS ::= BEGIN\n  T ::= SEQUENCE { a Unknown }\nEND");
 // Asn1SchemaException: Type Unknown is not defined. (module M, line 2, column 22)
+```
+
+**JavaScript / TypeScript**
+
+```ts
+Asn1Schema.parse("M DEFINITIONS ::= BEGIN\n  T ::= SEQUENCE { a Unknown }\nEND");
+// Asn1SchemaError: Type Unknown is not defined. (module M, line 2, column 22)
 ```
 
 The parser is tested on the modules of RFC 5280 (X.509), RFC 5652 (CMS), RFC 4511 (LDAP), RFC 4120 (Kerberos) and RFC 3416 (SNMP), and on the modules of RFC 5911, RFC 5912 and RFC 6268 (CMS, S/MIME and PKIX written with information objects, parameterized types and table constraints: 34 modules, read together without a diagnostic), which are also given to the generator; with these a certificate and a signed message made by OpenSSL are decoded. These modules are test data only, not part of the package: copy them from [MiniBer.UnitTests/Asn1Modules](https://github.com/spallaro/MiniBer/tree/main/MiniBer.UnitTests/Asn1Modules) or from the RFCs, keeping the notices of their RFCs (see [MiniBer.UnitTests/Asn1Modules/README.md](https://github.com/spallaro/MiniBer/blob/main/MiniBer.UnitTests/Asn1Modules/README.md)).

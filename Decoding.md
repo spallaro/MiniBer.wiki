@@ -1,4 +1,15 @@
-`Decoder.Decode` reads all the TLVs in the data and returns them as a `Nodes` list (read-only: index, `Count`, `foreach`, LINQ):
+*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial, and what differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript).*
+
+`Decoder.Decode` (JavaScript: the function `decode`) reads all the TLVs in the data and returns them as a `Nodes` list, which is read-only:
+
+| | C# | JavaScript / TypeScript |
+|---|----|-------------------------|
+| The data | `byte[]` | `Uint8Array` (a `Buffer` of Node.js is one) |
+| A node of the list | `nodes[0]`; beyond the end it throws | `nodes.get(0)`; beyond the end it is `undefined` |
+| How many | `nodes.Count` | `nodes.length` |
+| All of them | `foreach`, LINQ | `for...of`, `[...nodes]`, `nodes.toArray()` |
+
+**C#**
 
 ```csharp
 byte[] data = [
@@ -10,6 +21,20 @@ byte[] data = [
 ];
 
 Nodes nodes = Decoder.Decode(data);
+```
+
+**JavaScript / TypeScript**
+
+```ts
+const data = Uint8Array.of(
+    0x01, 0x01, 0xFF,                        // ELEMENT #1
+    0x9F, 0x1A, 0x02, 0x12, 0x34,            // ELEMENT #2
+    0x5C, 0x00,                              // ELEMENT #3
+    0xDF, 0x02, 0x81, 0x02, 0xAB, 0xCD,      // ELEMENT #4
+    0xE1, 0x05, 0x30, 0x03, 0x02, 0x01, 0x01 // ELEMENT #5
+);
+
+const nodes = decode(data);
 ```
 
 Parsed nodes:
@@ -24,7 +49,7 @@ Parsed nodes:
 
 Constructed nodes are decoded recursively: `nodes[4].Nodes` holds the SEQUENCE, and its `Nodes` the INTEGER. Primitive nodes are not looked into (see [chapter 4](Encodings-inside-OCTET-STRINGs)).
 
-Overloads:
+Overloads (C#):
 
 | Call | Meaning |
 |------|---------|
@@ -35,9 +60,20 @@ Overloads:
 | `Decode(data, offset, count, options)` | A part of an array; with `maxDepth` and `maxNodes` too. Offsets of the nodes are counted from the start of the part. |
 | `Decode(memory, options)` | A `ReadOnlyMemory<byte>` (.NET 6 and later); with `maxDepth` and `maxNodes` too. |
 
+In JavaScript and TypeScript there is one function. Its second argument is the options, or an object with the options and the limits; a part of an array is a `subarray` of it, and the offsets of the nodes are counted from its start:
+
+```ts
+decode(data);
+decode(data, DecodeOptions.RequireDer);
+decode(data, { options: DecodeOptions.RequireDer, maxDepth: 16, maxNodes: 10_000 });
+decode(data.subarray(offset, offset + count));
+```
+
 Indefinite lengths, constructed strings and long tag numbers are all decoded. Invalid data throws `Asn1ParseException` ([chapter 8](Untrusted-data-and-errors)).
 
 **Without copying.** The decoder copies the data once, so that the nodes never depend on the array it was given. `DecodeOptions.NoCopy` skips that copy: the nodes then refer to your array, which must not change while they are used.
+
+**C#**
 
 ```csharp
 byte[] file = File.ReadAllBytes("large.der");
@@ -45,14 +81,32 @@ Nodes nodes = Decoder.Decode(file, DecodeOptions.NoCopy);              // no sec
 Nodes part = Decoder.Decode(file, 128, 4096, DecodeOptions.NoCopy);    // a value inside a larger buffer
 ```
 
-The option works wherever `DecodeOptions` are taken: `Asn1Schema.Decode`, generated classes, `TryParseSubNodes`. A `ReadOnlyMemory<byte>` that is not an array (native or pooled memory) is always copied, because the nodes need an array.
+**JavaScript / TypeScript**
+
+```ts
+// file: a Uint8Array, such as the Buffer that readFile of node:fs/promises gives
+const nodes = decode(file, DecodeOptions.NoCopy);                            // no second copy of the file
+const part = decode(file.subarray(128, 128 + 4096), DecodeOptions.NoCopy);   // a value inside a larger buffer
+```
+
+The option works wherever `DecodeOptions` are taken: `Asn1Schema.Decode`, generated classes, `TryParseSubNodes`. In C#, a `ReadOnlyMemory<byte>` that is not an array (native or pooled memory) is always copied, because the nodes need an array.
 
 **Only what is looked at.** The decoder reads every node of the data. With `DecodeOptions.Lazy` it reads the first level, and the inner nodes of a node are read the first time `Nodes` is asked for: decoding large data costs what is looked at, not all of it.
+
+**C#**
 
 ```csharp
 Nodes nodes = Decoder.Decode(file, DecodeOptions.Lazy);    // the first level alone
 Node entry = nodes[0].Nodes![4];                           // the second level is read here
 Nodes fields = entry.Nodes!;                               // and the inner nodes of this one here: the others are not read
+```
+
+**JavaScript / TypeScript**
+
+```ts
+const nodes = decode(file, DecodeOptions.Lazy);   // the first level alone
+const entry = nodes.get(0).nodes.get(4);          // the second level is read here
+const fields = entry.nodes;                       // and the inner nodes of this one here: the others are not read
 ```
 
 Once read, the nodes are those of decoding without the option, and a node gives the same inner nodes every time, also to several threads. Data that is not valid is found when the part that is not valid is read: the exceptions are the same (`Asn1ParseException`, `UnexpectedEndOfStreamException`), but they come from `Nodes`, and from what reads it (searches, the encoder), instead of from `Decode`. So a part that is never read is never checked, also with `RequireDer` and `RequireCer`, and its nodes are not counted in the maximum number of nodes. The nodes inside an indefinite-length encoding are read with it, to find where it ends; a check that needs the inner nodes of a node (the order of a SET, the segments of a constructed string) reads them. With a schema (`Asn1Schema.Decode`, generated classes) every node that is needed is read at once: there the option has no effect.

@@ -1,4 +1,8 @@
+*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial, and what differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript).*
+
 Some protocols put a whole encoding inside an OCTET STRING: X.509 extensions do (`extnValue`). The decoder doesn't look into primitive values, because their contents are not always TLVs. `TryParseSubNodes` tries, and gives the nodes it finds:
+
+**C#**
 
 ```csharp
 Node extnValue = Decoder.Decode([0x04, 0x05, 0x30, 0x03, 0x02, 0x01, 0x07])[0]; // OCTET STRING { SEQUENCE { 7 } }
@@ -7,11 +11,29 @@ bool parsed = extnValue.TryParseSubNodes(out Nodes? inner); // true: inner holds
 int value = inner![0].Nodes![0].ReadInt32();                // 7
 ```
 
-It returns `false`, with `null` nodes, when the contents are not valid TLVs; nothing is logged. The node itself is not changed: `extnValue.Nodes` is still `null`. The contents are read where they are, in the data the node already refers to, without copying them. `TryParseSubNodes(options, out nodes)` takes the same `DecodeOptions` as `Decode`.
+**JavaScript / TypeScript**
+
+```ts
+const extnValue = decode(Uint8Array.of(0x04, 0x05, 0x30, 0x03, 0x02, 0x01, 0x07)).get(0); // OCTET STRING { SEQUENCE { 7 } }
+
+const inner = extnValue.tryParseSubNodes();              // the nodes: inner.get(0) is the SEQUENCE
+const value = inner.get(0).nodes.get(0).readInt32();     // 7
+```
+
+It returns `false`, with `null` nodes, when the contents are not valid TLVs; nothing is logged. In JavaScript `tryParseSubNodes()` returns the nodes, or `null`. The node itself is not changed: `extnValue.Nodes` is still `null`. The contents are read where they are, in the data the node already refers to, without copying them. `TryParseSubNodes(options, out nodes)` (JavaScript: `tryParseSubNodes(options)`) takes the same `DecodeOptions` as `Decode`.
 
 To change the inner value, build the OCTET STRING again from the changed nodes:
 
+**C#**
+
 ```csharp
 Node changed = extnValue.WithContents(Encoder.Encode(inner[0].WithNodes(Node.Integer(8))));
+// 04 05 30 03 02 01 08
+```
+
+**JavaScript / TypeScript**
+
+```ts
+const changed = extnValue.withContents(encode(inner.get(0).withNodes(Node.integer(8))));
 // 04 05 30 03 02 01 08
 ```

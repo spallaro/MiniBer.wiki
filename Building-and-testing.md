@@ -42,3 +42,26 @@ dotnet-sonarscanner end /d:sonar.token="$token"
 The coverage of `MiniBer.Js` comes from its own tests: run `npm run coverage` in that folder first, which writes `MiniBer.Js/lcov.info` (it needs Node.js 22).
 
 From Git Bash, set `MSYS_NO_PATHCONV=1` first: otherwise arguments like `/k:` are turned into paths.
+
+## JavaScript and TypeScript
+
+In the folder `MiniBer.Js`:
+
+```
+npm install
+npm test
+```
+
+`npm install` gets the TypeScript compiler, the only thing needed to build. `npm test` compiles the sources to `dist` and runs the tests; `npm run build` compiles alone, and `npm run coverage` writes the coverage. The package is what `npm pack --dry-run` lists: `dist`, the `miniber` command, the README and the license.
+
+The generated types are tested by compiling them: the tests write the TypeScript of all the modules of the tests in `test-types/generated`, compile it with strict settings together with `test-types/usage.ts`, a program that uses the types and says what each must be, and run it on a certificate and a CMS message.
+
+## The same data for the two libraries
+
+The two libraries are tested on the same data, so that what one makes of some bytes, the other does too.
+
+`MiniBer.UnitTests/TestData/NodeVectors.txt` holds about 1,300 cases, data to decode and nodes to build, each followed by what comes of it: nodes, values, encodings in BER, DER and CER, errors with their messages. `NodeVectorTests.cs` checks the file against the .NET library, and the tests of `MiniBer.Js` against the JavaScript one. After adding cases, the .NET tests write the results again when they run with the environment variable `MINIBER_WRITE_VECTORS` set to the path of the file.
+
+`MiniBer.UnitTests/TestData/SchemaVectors.txt` does the same for the modules: the RFC modules of the tests and some written for the purpose, each followed by what is read in them (types, values, classes, objects, object sets, warnings, errors), and data to decode with them, a certificate and a CMS message among them, each followed by the decoded value or the error, by its encodings and by its JSON and XML forms, read back; then JSON and XML texts to read, valid and not. `SchemaVectorTests.cs` and the tests of `MiniBer.Js` check it; `MINIBER_WRITE_SCHEMA_VECTORS` writes its results again. In JavaScript every value of the file is also turned into a plain value and encoded again, to the same bytes.
+
+The examples of this guide are checked as well: those in C# are `MiniBer.Examples`, and those in JavaScript were run against the library when they were written.

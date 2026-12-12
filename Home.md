@@ -4,7 +4,9 @@ It describes the latest version. What changed from one version to another is in 
 
 ## Guide
 
-The examples assume `using MiniBer;` and, from [chapter 11](ASN.1-modules), `using MiniBer.Schema;`. In a file that also has `using System.Text;`, `Decoder` and `Encoder` are ambiguous with `System.Text.Decoder` and `System.Text.Encoder` (CS0104): write `MiniBer.Decoder` and `MiniBer.Encoder`, or add `using Decoder = MiniBer.Decoder;` and `using Encoder = MiniBer.Encoder;`. Hexadecimal output is written as space-separated bytes, as `BitConverter.ToString(bytes).Replace('-', ' ')` gives it.
+Each chapter is for the two libraries: it explains a thing once, gives its examples in **C#** and in **JavaScript / TypeScript**, and says where the two differ. A part that is of one language alone says so in its title. Names are written as in C#; in JavaScript and TypeScript they are the same with a small initial (`ReadInt32()` is `readInt32()`), and [JavaScript and TypeScript](JavaScript-and-TypeScript) lists the few that are not.
+
+The C# examples assume `using MiniBer;` and, from [chapter 11](ASN.1-modules), `using MiniBer.Schema;`; the JavaScript ones `import { ... } from "miniber"` for the names they use. In a C# file that also has `using System.Text;`, `Decoder` and `Encoder` are ambiguous with `System.Text.Decoder` and `System.Text.Encoder` (CS0104): write `MiniBer.Decoder` and `MiniBer.Encoder`, or add `using Decoder = MiniBer.Decoder;` and `using Encoder = MiniBer.Encoder;`. Hexadecimal output is written as space-separated bytes, as `BitConverter.ToString(bytes).Replace('-', ' ')` gives it.
 
 1. [Tags, classes and nodes](Tags,-classes-and-nodes): what a tag is, the classes, primitive and constructed nodes.
 2. [Decoding](Decoding): bytes to nodes, the options, parts of an array.
@@ -18,14 +20,14 @@ The examples assume `using MiniBer;` and, from [chapter 11](ASN.1-modules), `usi
 10. [Encoding](Encoding): nodes to bytes, in BER, DER or CER.
 11. [ASN.1 modules](ASN.1-modules): what is read in an ASN.1 module, and what is not.
 12. [Decoding with a schema](Decoding-with-a-schema): values by type and component name, with constraints.
-13. [Encoding with a schema](Encoding-with-a-schema): values from dictionaries, JSON and XML.
-14. [Generated C# classes](Generated-CSharp-classes): the source generator, and what it writes for each type.
-15. [Platforms, AOT and trimming](Platforms,-AOT-and-trimming): the frameworks, Native AOT, trimming.
+13. [Encoding with a schema](Encoding-with-a-schema): values from dictionaries and objects, JSON and XML.
+14. [Generated code](Generated-code): C# classes from the source generator, TypeScript types from the `miniber generate` tool.
+15. [Platforms, AOT and trimming](Platforms,-AOT-and-trimming): the .NET frameworks, Native AOT, trimming; Node.js and browsers.
 
 ## More
 
-* [API Reference](API-Reference): the classes and their members, in tables.
+* [API Reference](API-Reference): the classes and their members, in C# and in JavaScript / TypeScript, side by side.
 * [Upgrading](Upgrading): from version 3 and from version 2.
 * [MiniBer Explorer](MiniBer-Explorer): the Windows program and the web page that show what the library reads.
-* [JavaScript and TypeScript](JavaScript-and-TypeScript): the npm package, and how the two libraries are kept the same.
-* [Building and testing](Building-and-testing): the examples, the tests, the package, the static analysis.
+* [JavaScript and TypeScript](JavaScript-and-TypeScript): the npm package, and how the names and the types of C# become those of JavaScript.
+* [Building and testing](Building-and-testing): the examples, the tests, the packages, the data the two libraries are tested on.

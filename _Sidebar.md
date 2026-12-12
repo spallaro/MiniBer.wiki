@@ -15,7 +15,7 @@
 11. [ASN.1 modules](ASN.1-modules)
 12. [Decoding with a schema](Decoding-with-a-schema)
 13. [Encoding with a schema](Encoding-with-a-schema)
-14. [Generated C# classes](Generated-CSharp-classes)
+14. [Generated code](Generated-code)
 15. [Platforms, AOT and trimming](Platforms,-AOT-and-trimming)
 
 **More**

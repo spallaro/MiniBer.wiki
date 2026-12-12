@@ -1,6 +1,8 @@
+*This page is about the .NET library. The npm package began with what version 4.4.1 does, and has no earlier version to upgrade from.*
+
 ## Upgrading from 3.x
 
-Version 4 changes the names of the classes generated for parameterized types (`SIGNED{TBSCertificate}`, [chapter 14](Generated-CSharp-classes)). Nothing else needs changes: the library itself, and the classes generated for the other types, are used as before. The compiler points at every name that changed.
+Version 4 changes the names of the classes generated for parameterized types (`SIGNED{TBSCertificate}`, [chapter 14](Generated-code)). Nothing else needs changes: the library itself, and the classes generated for the other types, are used as before. The compiler points at every name that changed.
 
 | 3.x | 4.0 |
 |-----|-----|
