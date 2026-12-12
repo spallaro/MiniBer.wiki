@@ -39,7 +39,7 @@ dotnet-sonarscanner end /d:sonar.token="$token"
 
 `MiniBer.Examples` is left out of the coverage: it is a demo program, run by hand, not code under test. So is `MiniBer.Explorer`: what it does without a window is tested (`ExplorerTests.cs`), but those sources are compiled into the test assembly, which the coverage does not measure.
 
-The coverage of `MiniBer.Js` comes from its own tests: run `npm run coverage` in that folder first, which writes `MiniBer.Js/lcov.info` (it needs Node.js 22).
+The coverage of `MiniBer.Js` comes from its own tests: run `npm run coverage` in that folder first, which writes `MiniBer.Js/lcov.info` (it needs Node.js 22). The files of the web page of MiniBer Explorer are outside that folder, and are written in it with a path that starts with `..`, which the analysis does not find: make those paths absolute before the analysis, or the page counts as not covered.
 
 From Git Bash, set `MSYS_NO_PATHCONV=1` first: otherwise arguments like `/k:` are turned into paths.
 
