@@ -23,5 +23,5 @@ The Go module is `github.com/spallaro/miniber-go/v4`, with no dependencies beyon
 
 * **Go** 1.23 or later, on every system and architecture Go has: nothing of the library is tied to one, and the tests pass on 32 bits too.
 * **Goroutines**: nodes, a parsed schema and a `Codec` don't change once made, and can be used by several goroutines at once.
-* **Versions**: the module has the version number of the NuGet and of the npm package. The `/v4` at the end of its path is the major version, as Go wants it written.
+* **Versions**: the `/v4` at the end of the path of the module is the major version, as Go wants it written.
 * The `miniber` command (`go run github.com/spallaro/miniber-go/v4/cmd/miniber generate`) needs the Go toolchain.

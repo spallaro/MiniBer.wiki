@@ -8,7 +8,7 @@ go get github.com/spallaro/miniber-go/v4
 import "github.com/spallaro/miniber-go/v4"
 ```
 
-Everything is in one package, `miniber`. The module has the version number of the NuGet and of the npm package; the `/v4` at the end of its path is the major version, as Go wants it written.
+Everything is in one package, `miniber`. The `/v4` at the end of the path of the module is the major version, as Go wants it written.
 
 The guide is one for the three libraries. Each chapter gives its examples in Go too, after those in C# and in JavaScript, and says where Go differs. This page says how the names of C# become those of Go, so that the chapters need not repeat it.
 
