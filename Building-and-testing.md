@@ -56,12 +56,25 @@ npm test
 
 The generated types are tested by compiling them: the tests write the TypeScript of all the modules of the tests in `test-types/generated`, compile it with strict settings together with `test-types/usage.ts`, a program that uses the types and says what each must be, and run it on a certificate and a CMS message.
 
-## The same data for the two libraries
+## Go
 
-The two libraries are tested on the same data, so that what one makes of some bytes, the other does too.
+In the repository [miniber-go](https://github.com/spallaro/miniber-go):
+
+```
+go vet ./...
+go test ./...
+```
+
+Nothing is needed but Go. `go test -short ./...` leaves out the tests that run the `go` command themselves: those that compile the generated types of all the modules of the tests, and those of the examples of this guide. `internal/gentest` is a package of generated types kept in the repository, with tests that use them and one that fails if they are not what the generator writes now (`go generate ./internal/gentest` writes them again). The decoders, the parser of the modules and the readers of JSON and XML have fuzz tests (`go test -fuzz FuzzDecode .`), whose inputs are in `testdata/fuzz`.
+
+## The same data for the libraries
+
+The libraries are tested on the same data, so that what one makes of some bytes, the others do too.
 
 `MiniBer.UnitTests/TestData/NodeVectors.txt` holds about 1,300 cases, data to decode and nodes to build, each followed by what comes of it: nodes, values, encodings in BER, DER and CER, errors with their messages. `NodeVectorTests.cs` checks the file against the .NET library, and the tests of `MiniBer.Js` against the JavaScript one. After adding cases, the .NET tests write the results again when they run with the environment variable `MINIBER_WRITE_VECTORS` set to the path of the file.
 
 `MiniBer.UnitTests/TestData/SchemaVectors.txt` does the same for the modules: the RFC modules of the tests and some written for the purpose, each followed by what is read in them (types, values, classes, objects, object sets, warnings, errors), and data to decode with them, a certificate and a CMS message among them, each followed by the decoded value or the error, by its encodings and by its JSON and XML forms, read back; then JSON and XML texts to read, valid and not. `SchemaVectorTests.cs` and the tests of `MiniBer.Js` check it; `MINIBER_WRITE_SCHEMA_VECTORS` writes its results again. In JavaScript every value of the file is also turned into a plain value and encoded again, to the same bytes.
 
-The examples of this guide are checked as well: those in C# are `MiniBer.Examples`, and those in JavaScript and TypeScript are read from these pages and run by `MiniBer.Js/test/guide.test.js`, which checks what their comments say; it needs the wiki cloned beside the repository (or `MINIBER_WIKI` set to its folder), and is skipped without it.
+The Go repository has a copy of the two files and of the modules in its `testdata`, which its tests check the Go library against; a test compares the copies with the files of this repository when the two are cloned side by side.
+
+The examples of this guide are checked as well: those in Go are read from these pages and run by `guide_test.go` of the Go repository, in the same way and with the same condition; those in C# are `MiniBer.Examples`, and those in JavaScript and TypeScript are read from these pages and run by `MiniBer.Js/test/guide.test.js`, which checks what their comments say; it needs the wiki cloned beside the repository (or `MINIBER_WIKI` set to its folder), and is skipped without it.

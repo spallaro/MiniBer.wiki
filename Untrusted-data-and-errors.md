@@ -1,4 +1,4 @@
-*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial, and what differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript).*
+*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial; in Go they are those of the package `miniber`, and what can fail returns an `error`. What differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript) and [Go](Go).*
 
 The decoder is meant for data from the outside: lengths are checked against the data before anything is allocated, and nesting is limited.
 
@@ -9,17 +9,19 @@ The decoder is meant for data from the outside: lengths are checked against the 
 * Messages: text taken from the data (an invalid time value, for instance) is cut to 40 characters and to printable ASCII before it goes into an exception message.
 * Readers check sizes before building values: `ReadInt32()`/`ReadInt64()` reject too many octets without converting them, and an OBJECT IDENTIFIER subidentifier longer than `Node.MaxOidSubidentifierOctets` (64 octets) throws.
 
-Exceptions:
+In Go the limits are fields of a `miniber.Decoder`: `miniber.Decoder{MaxDepth: 16, MaxNodes: 10_000}.Decode(data)`. The constants are `miniber.DefaultMaxDepth`, `NoNodeLimit`, `MaxEncodingDepth` and `MaxOIDSubidentifierOctets`.
 
-| C# | JavaScript / TypeScript | When |
-|----|-------------------------|------|
-| `Asn1ParseException` | `Asn1ParseError` | Invalid data: decoding, reading values, strict rules, schema decoding, JSON and XML that are not valid. The message ends with the offset in the data. |
-| `UnexpectedEndOfStreamException` | `UnexpectedEndOfStreamError` | Data ends before a value does (derives from the one above, so catching that is enough). |
-| `Asn1SchemaException` | `Asn1SchemaError` | Invalid ASN.1 module text, with `ModuleName`, `Line` and `Column` ([chapter 11](ASN.1-modules)). |
-| `ArgumentException` | `RangeError` | Invalid values given to the library: a character not allowed in a PrintableString, a missing component or an unknown named number when encoding with a schema, `RequireDer \| RequireCer`. |
-| `InvalidOperationException` | `TypeError` | An `Asn1Element` read as the wrong type, e.g. `Boolean` on a string ([chapter 12](Decoding-with-a-schema)). In C# also a node with a negative `TagNumber` given to the encoder; in JavaScript a `Tag` can't be made with one (`RangeError`). |
+Exceptions, and in Go the errors that are returned:
 
-The messages about the data and about the modules are the same in the two libraries, word for word. Those for XML that is not well formed are not: in .NET they come from the XML reader of the framework.
+| C# | JavaScript / TypeScript | Go | When |
+|----|-------------------------| --- |------|
+| `Asn1ParseException` | `Asn1ParseError` | `*miniber.ParseError` | Invalid data: decoding, reading values, strict rules, schema decoding, JSON and XML that are not valid. The message ends with the offset in the data. |
+| `UnexpectedEndOfStreamException` | `UnexpectedEndOfStreamError` | `miniber.ErrUnexpectedEnd`, a `*ParseError`: `errors.Is(err, miniber.ErrUnexpectedEnd)` | Data ends before a value does (derives from the one above, so catching that is enough). |
+| `Asn1SchemaException` | `Asn1SchemaError` | `*miniber.SchemaError` | Invalid ASN.1 module text, with `ModuleName`, `Line` and `Column` ([chapter 11](ASN.1-modules)). |
+| `ArgumentException` | `RangeError` | `*miniber.ValueError` | Invalid values given to the library: a character not allowed in a PrintableString, a missing component or an unknown named number when encoding with a schema, `RequireDer \| RequireCer`. |
+| `InvalidOperationException` | `TypeError` | `*miniber.ValueError` | An `Asn1Element` read as the wrong type, e.g. `Boolean` on a string ([chapter 12](Decoding-with-a-schema)). In C# also a node with a negative `TagNumber` given to the encoder; in JavaScript a `Tag` can't be made with one (`RangeError`). |
+
+The messages about the data and about the modules are the same in the three libraries, word for word. Those for XML that is not well formed are not: in .NET they come from the XML reader of the framework.
 
 **C#**
 
@@ -42,5 +44,15 @@ try {
 } catch (e) {
     if (!(e instanceof Asn1ParseError)) throw e;   // UnexpectedEndOfStreamError is one too
     console.log(`Rejected: ${e.message}`);
+}
+```
+
+**Go**
+
+```go
+nodes, err := miniber.Decode(input, miniber.RequireDER)
+var parseError *miniber.ParseError
+if errors.As(err, &parseError) { // miniber.ErrUnexpectedEnd is one too
+    fmt.Println("Rejected:", err)
 }
 ```

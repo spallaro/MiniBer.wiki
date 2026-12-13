@@ -1,4 +1,4 @@
-*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial, and what differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript).*
+*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial; in Go they are those of the package `miniber`, and what can fail returns an `error`. What differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript) and [Go](Go).*
 
 Every BER value is a TLV: identifier octets (the **tag**: a class, a number, and whether the value is primitive or constructed), length octets, and the contents. A constructed value contains other TLVs.
 
@@ -24,7 +24,19 @@ Tag.universal(UniversalTypes.Utf8String)  // [UNIVERSAL 12], same as Tag.utf8Str
 new Tag(Classes.ContextSpecific, 3)       // [3]
 ```
 
+**Go**
+
+```go
+miniber.ContextTag(0)                                       // [0]
+miniber.ApplicationTag(1)                                   // [APPLICATION 1]
+miniber.PrivateTag(2)                                       // [PRIVATE 2]
+miniber.UniversalTag(miniber.TypeUTF8String)                // [UNIVERSAL 12], same as miniber.TagUTF8String
+miniber.Tag{Class: miniber.ClassContextSpecific, Number: 3} // [3]
+```
+
 `ToString()` gives exactly that notation. Tags are values: `==` compares class and number (JavaScript: `a.equals(b)`), and `Class` and `Number` give them (JavaScript: `tagClass` and `number`). Constants exist for the common universal types: `Tag.Boolean`, `Integer`, `BitString`, `OctetString`, `Null`, `ObjectIdentifier`, `Enumerated`, `Utf8String`, `Sequence`, `Set`, `PrintableString`, `IA5String`, `UtcTime`, `GeneralizedTime`, `BmpString`.
+
+In Go a `Tag` is a struct with the fields `Class` and `Number`, compared with `==`, and `String()` gives the notation. The constants are `miniber.TagBoolean`, `TagInteger`, `TagUTF8String` and so on, and the values of the enums below have the name of the enum in front: `miniber.ClassUniversal`, `ClassContextSpecific`; `miniber.Primitive`, `Constructed`; `miniber.TypeBoolean`, `TypeUTF8String`, `TypeBMPString`.
 
 The enums behind them:
 
@@ -50,3 +62,5 @@ A decoded value is a `Node`. Its main properties:
 `ToString()` gives a one-line summary, e.g. `0x1A (9F 1A): Class=ContextSpecific, ContentType=Primitive, Length=2`.
 
 Nodes don't change once made: every property is read-only, and so is a `Nodes` list. What a node says about itself (tag, length, contents, inner nodes) is therefore always consistent. To change a tree, build a new one: with the factory methods of [chapter 9](Building-nodes), or from an existing node with `WithContents` and `WithNodes`.
+
+In Go a node is a `*miniber.Node` and its properties are methods: `node.Tag()`, `node.Contents()`, `node.Nodes()`. `Contents` is a `[]byte`, `Nodes()` is `nil` for a primitive node, and `String()` gives the summary. The methods can be called on a `nil` node, which a search that finds nothing gives: the readers return an error for it, so a path needs no check at every step.

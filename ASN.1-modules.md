@@ -1,6 +1,6 @@
-*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial, and what differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript).*
+*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial; in Go they are those of the package `miniber`, and what can fail returns an `error`. What differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript) and [Go](Go).*
 
-`Asn1Schema.Parse` reads ASN.1 module text (X.680) and resolves it: references and imports between the given modules, `COMPONENTS OF`, tags (`EXPLICIT`, `IMPLICIT` and `AUTOMATIC TAGS`), `OBJECT IDENTIFIER` and `INTEGER` values. The next chapters use this module, saved as `Shop.asn`:
+`Asn1Schema.Parse` (Go: `miniber.ParseSchema`) reads ASN.1 module text (X.680) and resolves it: references and imports between the given modules, `COMPONENTS OF`, tags (`EXPLICIT`, `IMPLICIT` and `AUTOMATIC TAGS`), `OBJECT IDENTIFIER` and `INTEGER` values. The next chapters use this module, saved as `Shop.asn`:
 
 ```asn1
 Shop DEFINITIONS AUTOMATIC TAGS ::= BEGIN
@@ -49,9 +49,23 @@ for (const c of order.components) {
 const oid = shop.getValue("id-shop").value.objectIdentifier; // "1.2.380.1"
 ```
 
-`Parse` takes one or more texts (`params string[]` or `IEnumerable<string>`; JavaScript: strings, or arrays of strings), each with one or more modules: modules that import from each other must be parsed together. The library reads no files: the text of a module is given as a string, read however the program reads its files.
+**Go**
 
-The model, to explore a schema:
+```go
+shop, err := miniber.ParseSchema(shopText) // shopText: the text of Shop.asn
+
+order, err := shop.Type("Order") // or "Shop.Order"
+for _, c := range order.Components {
+    fmt.Println(c) // id [0] IMPLICIT INTEGER, customer [1] IMPLICIT UTF8String, express [2] IMPLICIT BOOLEAN DEFAULT FALSE, ...
+}
+
+idShop, err := shop.Value("id-shop")
+oid := idShop.Value.ObjectIdentifier // "1.2.380.1"
+```
+
+`Parse` takes one or more texts (`params string[]` or `IEnumerable<string>`; JavaScript: strings, or arrays of strings; Go: strings), each with one or more modules: modules that import from each other must be parsed together. The library reads no files: the text of a module is given as a string, read however the program reads its files.
+
+The model, to explore a schema. In Go its types have the same names without `Asn1` (`*miniber.Schema`, `Module`, `Type`, `Component`, `ObjectClass`, `Object`, `ObjectSet`), and what the table lists are fields of theirs, or methods when they give a list of a module or of a schema (`schema.Modules()`, `module.Types()`). What is looked up by name returns it with an `error`: `GetType(name)` is `schema.Type(name)`, and so are `Value`, `Class`, `Object` and `ObjectSet`.
 
 | Object | Members |
 |--------|---------|
@@ -139,6 +153,32 @@ for (const field of extension.fields) {
 const unique = extension.getField("&id").isUnique;    // true: &id identifies the row
 ```
 
+**Go**
+
+```go
+pkix, err := miniber.ParseSchema(`
+    M DEFINITIONS ::= BEGIN
+        EXTENSION ::= CLASS {
+            &id        OBJECT IDENTIFIER UNIQUE,
+            &ExtnType,
+            &Critical  BOOLEAN DEFAULT {TRUE | FALSE}
+        } WITH SYNTAX { SYNTAX &ExtnType IDENTIFIED BY &id [CRITICALITY &Critical] }
+
+        ext-KeyUsage EXTENSION ::= { SYNTAX KeyUsage IDENTIFIED BY { 2 5 29 15 } }
+        ext-BasicConstraints EXTENSION ::= { SYNTAX BasicConstraints IDENTIFIED BY { 2 5 29 19 } }
+        CertExtensions EXTENSION ::= { ext-KeyUsage | ext-BasicConstraints, ... }
+
+        KeyUsage ::= BIT STRING { digitalSignature(0), keyCertSign(5) }
+        BasicConstraints ::= SEQUENCE { cA BOOLEAN DEFAULT FALSE, pathLen INTEGER OPTIONAL }
+    END`)
+
+extension, err := pkix.Class("EXTENSION")
+for _, field := range extension.Fields {
+    fmt.Printf("%s: %s\n", field.Name, field.Kind) // id: FixedTypeValue, ExtnType: Type, Critical: ValueSet
+}
+unique := extension.Field("&id").IsUnique // true: &id identifies the row
+```
+
 The kind of a field (`Asn1FieldKind`) is `Type` (`&Type`), `FixedTypeValue` (`&id OBJECT IDENTIFIER`), `VariableTypeValue` (`&value &Type`), `ValueSet` (`&Values INTEGER`), `VariableTypeValueSet` (`&Values &Type`), `Object` (`&algorithm ALGORITHM`) or `ObjectSet` (`&Algorithms ALGORITHM`).
 
 An object is read with the `WITH SYNTAX` of its class, or as a list of fields (`{ &id { 2 5 29 15 }, &ExtnType KeyUsage }`) if the class has none. It gives a setting for each field it writes: a type, a value, an object or an object set, as the kind of the field says.
@@ -169,6 +209,20 @@ const extensions = pkix.getObjectSet("CertExtensions");
 console.log(String(extensions));                             // { ext-KeyUsage | ext-BasicConstraints, ... }
 const found = extensions.find("id", "2.5.29.19");            // ext-BasicConstraints: the row with that identifier
 const valueType = found?.get("ExtnType")?.type;              // BasicConstraints: the type of the value of that extension
+```
+
+**Go**
+
+```go
+keyUsage, err := pkix.Object("ext-KeyUsage")
+oid := keyUsage.Get("id").Value.ObjectIdentifier     // "2.5.29.15"
+bitString := keyUsage.Get("ExtnType").Type.Resolve() // the BIT STRING
+given := keyUsage.Get("Critical") != nil             // false: left out (the DEFAULT of the class is not copied)
+
+extensions, err := pkix.ObjectSet("CertExtensions")
+fmt.Println(extensions)                     // { ext-KeyUsage | ext-BasicConstraints, ... }
+found := extensions.Find("id", "2.5.29.19") // ext-BasicConstraints: the row with that identifier
+valueType := found.Get("ExtnType").Type     // BasicConstraints: the type of the value of that extension
 ```
 
 `Objects` of a set has each object once, those of the sets it names included (`{ OtherSet | ext-a }`) and those other objects give for a field (`{ sa-rsa.&smimeCaps | ... }`). Sets are joined with `|` or `UNION`, taken in common with `^` or `INTERSECTION`, taken away with `EXCEPT`, and grouped with parentheses: `{ (All EXCEPT ext-a) ^ Critical }`. `{ ALL EXCEPT ext-a }` is every object of the class that has a name in the modules given, without `ext-a`; such a set is open (`IsExtensible`), because objects that are not known can be met too. Two objects are the same if they have the same value in the `UNIQUE` field of their class. A parameterized object or object set is read where it is used, as a parameterized type is: `Pick{THING:one, THING:Others} THING ::= { one | Others }`, used as `{ Pick{a, {Rest}} }`; `IsExtensible` says whether the set ends with `...`, or is written with `ALL EXCEPT`. Objects and sets can be written in place, inside a set or in a field of another object: their `Name` is null. OBJECT IDENTIFIER and INTEGER values are resolved (`ObjectIdentifier`, `Number`); a value set (`&Critical`) is kept as written.
@@ -205,6 +259,22 @@ const items = order.components[0].type.resolve();          // SEQUENCE OF UTF8St
 const constraint = items.constraint;                       // "SIZE (1..3)": the value given for max
 ```
 
+**Go**
+
+```go
+signed, err := miniber.ParseSchema(`
+    M DEFINITIONS ::= BEGIN
+        SIGNED{ToBeSigned} ::= SEQUENCE { toBeSigned ToBeSigned, algorithm OBJECT IDENTIFIER, signature BIT STRING }
+        Bounded{INTEGER:max, Element} ::= SEQUENCE SIZE (1..max) OF Element
+        Order ::= SIGNED{Bounded{3, UTF8String}}
+    END`)
+
+signedOrder, err := signed.Type("Order")
+sequence := signedOrder.Resolve()                 // the SEQUENCE, with name "SIGNED"
+items := sequence.Components[0].Type.Resolve()    // SEQUENCE OF UTF8String
+constraint := items.Constraint                    // "SIZE (1..3)": the value given for max
+```
+
 The same type is read once for uses that give the same parameters, so a parameterized type can use itself (`List{T} ::= SEQUENCE { head T, tail List{T} OPTIONAL }`). Tags follow the module of the definition; what is given for a parameter is read in the module that gives it. Parameterized types that never stop expanding are refused (`Asn1SchemaException`).
 
 A type written as a field of a class says so: `Asn1Type.ClassField` is the field, `ObjectSet` the object set of its table constraint, `DefinedBy` the component that identifies the object (`@component`), and `Contained` the type of a contents constraint.
@@ -236,6 +306,14 @@ for (const d of schema.diagnostics) {
 }
 ```
 
+**Go**
+
+```go
+for _, d := range schema.Diagnostics() {
+    fmt.Println(d) // Information object (set) Small is not supported: skipped. (module M, line 2, column 3)
+}
+```
+
 Syntax errors, unknown types and invalid values throw `Asn1SchemaException`, with module, line and column. So do types or values nested more than 100 levels, and a CHOICE that is one of its own alternatives without a tag in between (`A ::= CHOICE { x A, y INTEGER }`: no data could tell the levels apart):
 
 **C#**
@@ -250,6 +328,13 @@ Asn1Schema.Parse("M DEFINITIONS ::= BEGIN\n  T ::= SEQUENCE { a Unknown }\nEND")
 ```ts
 Asn1Schema.parse("M DEFINITIONS ::= BEGIN\n  T ::= SEQUENCE { a Unknown }\nEND");
 // Asn1SchemaError: Type Unknown is not defined. (module M, line 2, column 22)
+```
+
+**Go**
+
+```go
+_, err := miniber.ParseSchema("M DEFINITIONS ::= BEGIN\n  T ::= SEQUENCE { a Unknown }\nEND")
+// *miniber.SchemaError: Type Unknown is not defined. (module M, line 2, column 22)
 ```
 
 The parser is tested on the modules of RFC 5280 (X.509), RFC 5652 (CMS), RFC 4511 (LDAP), RFC 4120 (Kerberos) and RFC 3416 (SNMP), and on the modules of RFC 5911, RFC 5912 and RFC 6268 (CMS, S/MIME and PKIX written with information objects, parameterized types and table constraints: 34 modules, read together without a diagnostic), which are also given to the generator; with these a certificate and a signed message made by OpenSSL are decoded. These modules are test data only, not part of the package: copy them from [MiniBer.UnitTests/Asn1Modules](https://github.com/spallaro/MiniBer/tree/main/MiniBer.UnitTests/Asn1Modules) or from the RFCs, keeping the notices of their RFCs (see [MiniBer.UnitTests/Asn1Modules/README.md](https://github.com/spallaro/MiniBer/blob/main/MiniBer.UnitTests/Asn1Modules/README.md)).

@@ -1,11 +1,11 @@
-Both libraries write code from ASN.1 modules, so that a value is an object of the program with a member for each component, checked by the compiler:
+The three libraries write code from ASN.1 modules, so that a value is an object of the program with a member for each component, checked by the compiler:
 
-| | C# | TypeScript |
-|---|----|------------|
-| What writes it | A source generator in the NuGet package, at compile time | The `miniber generate` tool of the npm package, when it is run |
-| What it writes | A class for each SEQUENCE, SET and CHOICE, enums, a static class for each module | A type for each type of a module, and a constant with the same name that decodes and encodes its values |
-| The values | Objects of those classes | Plain objects, arrays, strings and numbers |
-| Decoding and encoding | `Order.Decode(data)`, `order.Encode()` | `Order.decode(data)`, `Order.encode(order)` |
+| | C# | TypeScript | Go |
+|---|----|------------| --- |
+| What writes it | A source generator in the NuGet package, at compile time | The `miniber generate` tool of the npm package, when it is run | The `miniber generate` command of the Go module, when it is run |
+| What it writes | A class for each SEQUENCE, SET and CHOICE, enums, a static class for each module | A type for each type of a module, and a constant with the same name that decodes and encodes its values | A type for each type of a module, and a variable that decodes and encodes its values |
+| The values | Objects of those classes | Plain objects, arrays, strings and numbers | Structs, slices, strings and numbers |
+| Decoding and encoding | `Order.Decode(data)`, `order.Encode()` | `Order.decode(data)`, `Order.encode(order)` | `OrderCodec.Decode(data, options)`, `OrderCodec.Encode(order, rules)` |
 
 Both go through the schema of chapters [12](Decoding-with-a-schema) and [13](Encoding-with-a-schema), and follow the same rules. JavaScript without TypeScript has the same plain values, without the types: see "Without generating" at the end of this page.
 
@@ -244,21 +244,136 @@ The values are plain objects, arrays, strings and numbers: nothing to construct,
 
 **Extensions (TypeScript).** Types with `...` keep what later versions add: an object of a SEQUENCE or SET in `unknownExtensions`, a CHOICE as `{ unknownAlternative: node }`; both are encoded back.
 
-## Without generating (JavaScript and TypeScript)
+## Go: the `miniber generate` command
 
-`Asn1Codec` is part of the library, and gives the same plain values for any type of a schema: `new Asn1Codec(schema, "Order").decode(data)` ([chapter 12](Decoding-with-a-schema), "As plain values"). The generated types only say to the compiler what those values are, so a program in JavaScript uses `Asn1Codec` as it is. In C# the counterpart is `AsDynamic()`, in the same chapter.
+The Go module has a command that writes Go for ASN.1 modules: for each type of a module, a Go type for its values, and a variable (a `miniber.Codec`) that decodes and encodes them.
 
-## The two, side by side
+```
+go run github.com/spallaro/miniber-go/v4/cmd/miniber generate schemas --out shop
+```
 
-| | C# | TypeScript |
-|---|----|------------|
-| A SEQUENCE or SET | `sealed partial class` | `interface` |
-| A CHOICE | A class with `Choice` and a property for each alternative | An object with one property, the alternative |
-| An ENUMERATED | `enum : long` | The names of the items |
-| Named bits | `[Flags] enum : ulong` (the first 64 bits) | An array of names |
-| An INTEGER | `int`, `long` or `BigInteger` | `number` or `bigint` |
-| A time | `DateTimeOffset` | `Asn1Time` |
-| A value of the module | `ShopModule.IdShop` | `idShop` |
-| A type without a class | `ShopModule.EncodeStatus(Status.Delivered)` | `Status.encode("delivered")` |
-| Later versions | `UnknownExtensions`, `UnknownAlternative` | `unknownExtensions`, `{ unknownAlternative: node }` |
-| Problems in the modules | Compiler diagnostics `MBG001`... | Written by the tool, with their line |
+It takes files of modules, or folders (a folder stands for its `.asn` and `.asn1` files), and writes in the folder of `--out` a file for each module, named after it (`shop_asn1.go`), and `schema_asn1.go`, which holds the modules themselves. Modules that import from each other are given together. All the modules go in one package, because ASN.1 modules can import from each other in a circle and Go packages can't. The line can be a `//go:generate` comment, so that `go generate` writes the files again.
+
+| Option | Meaning |
+|--------|---------|
+| `--out <folder>` | The folder to write the files in; it is created if it doesn't exist. |
+| `--package <name>` | The name of the package. Default: the name of the folder. |
+| `--import <path>` | The path the library is imported with. Default: `github.com/spallaro/miniber-go/v4`. |
+| `--int64` | Every INTEGER is an `int64`, also without a range that says it fits one. |
+
+Problems in the modules are written with their line, and nothing is generated; what could not be resolved (an import from a module not given) is a warning. `miniber.GenerateGo(texts, options)` does the same in a program, and gives the files as text (`Files`, each with `Name` and `Text`, and `Warnings`).
+
+With `Shop.asn` from [chapter 11](ASN.1-modules) in the folder `schemas`, `shop_asn1.go` has, with a comment on each type that says its ASN.1:
+
+```go
+const (
+	IdShop = "1.2.380.1"
+)
+
+type Order struct {
+	Id       int64  `miniber:"id"`
+	Customer string `miniber:"customer"`
+	// DEFAULT FALSE: nil stands for it.
+	Express *bool    `miniber:"express"`
+	Status  Status   `miniber:"status"`
+	Items   []Item   `miniber:"items"`
+	Payment *Payment `miniber:"payment"`
+	// Components of later versions of the type, kept as they are.
+	UnknownExtensions []*miniber.Node `miniber:",extensions"`
+}
+
+// OrderCodec decodes and encodes the values of Order.
+var OrderCodec = miniber.NewLazyCodec[Order](Schema, "Shop.Order")
+
+type Item struct {
+	Code     string `miniber:"code"`
+	Quantity int64  `miniber:"quantity"`
+}
+
+// ItemCodec decodes and encodes the values of Item.
+var ItemCodec = miniber.NewLazyCodec[Item](Schema, "Shop.Item")
+
+type Status int64
+
+const (
+	StatusReceived  Status = 0
+	StatusShipped   Status = 1
+	StatusDelivered Status = 2
+)
+```
+
+and then the method `String` of `Status`, which gives the name of the item, `StatusCodec`, and
+
+```go
+// One of the alternatives is set.
+type Payment struct {
+	Card []byte    `miniber:"card"`
+	Cash *struct{} `miniber:"cash"`
+}
+
+// PaymentCodec decodes and encodes the values of Payment.
+var PaymentCodec = miniber.NewLazyCodec[Payment](Schema, "Shop.Payment")
+```
+
+```go
+order := shop.Order{
+    Id:       42,
+    Customer: "Mario Rossi",
+    Status:   shop.StatusShipped,
+    Items:    []shop.Item{{Code: "A-100", Quantity: 2}, {Code: "B-200", Quantity: 1}},
+    Payment:  &shop.Payment{Cash: &struct{}{}},
+}
+der, err := shop.OrderCodec.Encode(order, miniber.DER)       // the same bytes as shop.Encode in chapter 13
+back, err := shop.OrderCodec.Decode(der, miniber.RequireDER) // an Order: *back.Express is false
+if back.Payment != nil && back.Payment.Card != nil {
+    fmt.Println(len(back.Payment.Card)) // a []byte
+}
+json, err := shop.OrderCodec.ToJSON(order, false)                            // and FromJSON, ToXML, FromXML
+delivered, err := shop.StatusCodec.Encode(shop.StatusDelivered, miniber.DER) // 0A 01 02
+```
+
+**ASN.1 and Go.**
+
+| ASN.1 | Go |
+|-------|----|
+| SEQUENCE, SET | a `struct` with a field for each component, tagged with its name; a component that is OPTIONAL or has a DEFAULT is a pointer, or a slice or a `[]byte`, and `nil` when it is absent |
+| CHOICE | a `struct` with a pointer for each alternative: one of them is set |
+| SEQUENCE OF, SET OF | a slice; a `nil` slice that must be there is an empty list |
+| ENUMERATED | an integer type with a constant for each item, named after the type and the item (`StatusShipped`); `String` gives the name |
+| BIT STRING with named bits | a `miniber.BitString`, with a constant for the position of each named bit: `bits.Bit(FlagsRead)` |
+| BOOLEAN, NULL | `bool`, `struct{}` |
+| INTEGER | `int64` when a range constraint says that every value fits one, otherwise `*big.Int`; with `--int64`, always an `int64` |
+| REAL | `float64` |
+| OCTET STRING, BIT STRING | `[]byte`, `miniber.BitString` |
+| OBJECT IDENTIFIER, RELATIVE-OID, character strings, DATE and the other times of X.680 | `string` |
+| UTCTime, GeneralizedTime | `time.Time` |
+| ANY, open types, types of modules not given, EXTERNAL | `*miniber.Node` |
+| Parameterized types (`Pair{BOOLEAN}`) | A type for each way the type is used, named as the C# classes are (`PairBoolean`) |
+| Open types whose type an object set gives, OCTET STRING with `CONTAINING` | `*miniber.Node` and `[]byte`, as they are encoded, and one more field with the value as it was decoded, named after the first with `Decoded`: a `*miniber.Element` for a type found in an object set, the Go type for a contents constraint with a plain type. It is not used to encode. |
+
+**Names (Go).** Fields, constants and types are named after the components, the values and the types, without hyphens and with a capital initial: `ship-to` is `ShipTo`, `id-shop` is `IdShop`. A type written inside a component has a type of its own, named after the type it is in and the component (`OrderPayment`). A type with the same name in two modules takes the name of its module in front. The tag of a field is the name of the component in the module, which is how the `Codec` finds it.
+
+**DEFAULT (Go).** A component with a DEFAULT can be left `nil`, and a value equal to the DEFAULT is not encoded. Decoding gives the DEFAULT when the component is absent.
+
+**Values out of their types (Go).** `Decode` returns a `*miniber.ParseError` when an INTEGER doesn't fit the `int64` of its field. A value that fits it but is out of its range is refused only with `miniber.CheckConstraints`; `EncodeChecked` checks the constraints before encoding. A CHOICE with no alternative set, or with more than one, is not encoded: `Encode` returns a `*miniber.ValueError`.
+
+**Extensions (Go).** Types with `...` keep what later versions add: a struct of a SEQUENCE or SET in its field `UnknownExtensions`, one of a CHOICE in `UnknownAlternative`; both are encoded back.
+
+## Without generating
+
+`Asn1Codec` is part of the library, and gives the same plain values for any type of a schema: `new Asn1Codec(schema, "Order").decode(data)` ([chapter 12](Decoding-with-a-schema), "As plain values"). The generated types only say to the compiler what those values are, so a program in JavaScript uses `Asn1Codec` as it is. In C# the counterpart is `AsDynamic()`, in the same chapter. In Go a `miniber.Codec` works with any struct that has the tags the generator writes, so the types can also be written by hand: `miniber.NewCodec[Order](schema, "Order")`.
+
+## The three, side by side
+
+| | C# | TypeScript | Go |
+|---|----|------------| --- |
+| A SEQUENCE or SET | `sealed partial class` | `interface` | `struct` |
+| A CHOICE | A class with `Choice` and a property for each alternative | An object with one property, the alternative | A struct with a pointer for each alternative |
+| An ENUMERATED | `enum : long` | The names of the items | An integer type, with a constant for each item |
+| Named bits | `[Flags] enum : ulong` (the first 64 bits) | An array of names | Constants with the positions of the bits |
+| An INTEGER | `int`, `long` or `BigInteger` | `number` or `bigint` | `int64` or `*big.Int` |
+| A time | `DateTimeOffset` | `Asn1Time` | `time.Time` |
+| A value of the module | `ShopModule.IdShop` | `idShop` | `shop.IdShop` |
+| A type without a class | `ShopModule.EncodeStatus(Status.Delivered)` | `Status.encode("delivered")` | `shop.StatusCodec.Encode(shop.StatusDelivered, miniber.DER)` |
+| Later versions | `UnknownExtensions`, `UnknownAlternative` | `unknownExtensions`, `{ unknownAlternative: node }` | `UnknownExtensions`, `UnknownAlternative` |
+| Problems in the modules | Compiler diagnostics `MBG001`... | Written by the tool, with their line | Written by the command, with their line |

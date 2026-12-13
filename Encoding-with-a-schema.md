@@ -1,4 +1,4 @@
-*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial, and what differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript).*
+*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial; in Go they are those of the package `miniber`, and what can fail returns an `error`. What differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript) and [Go](Go).*
 
 `Asn1Schema.Encode` writes a value of a type from plain values, with the tags, the order and the rules of the schema:
 
@@ -38,26 +38,43 @@ const der = shop.encode("Order", {
 // 30 31 80 01 2A 81 0B 4D 61 72 69 6F 20 52 6F 73 73 69 83 01 01 A4 18 30 0A 80 05 41 2D 31 30 30 81 01 02 30 0A ...
 ```
 
-| ASN.1 type | C# | JavaScript / TypeScript |
-|------------|----|-------------------------|
-| SEQUENCE, SET | `IDictionary<string, object?>` of component names (or `Asn1Fields`, below) | An object or a `Map` of component names (or `Asn1Fields`, below) |
-| SEQUENCE OF, SET OF | Any `IEnumerable` of the element values | An array, or any iterable |
-| CHOICE | `new Asn1Choice("alternative", value)` | `new Asn1Choice("alternative", value)`, or an object with that one member: `{ cash: null }` |
-| BOOLEAN | `bool` | `boolean` |
-| INTEGER, ENUMERATED | Any integer type or `BigInteger`; or the name of a named number (`"shipped"`) | A `bigint`, or a `number` that is a safe integer; or the name |
-| NULL | `Asn1Null.Value` | `null` |
-| BIT STRING | `BitString`, `byte[]`; with named bits, also the names of the bits set (`new[] { "read", "exec" }`) | `BitString`, `Uint8Array`; with named bits, also an array of the names |
-| OCTET STRING | `byte[]`; with `CONTAINING`, also the value of the type inside it (encoded with DER) | `Uint8Array`; with `CONTAINING`, also the value |
-| OBJECT IDENTIFIER, RELATIVE-OID, character strings | `string` | `string` |
-| UTCTime, GeneralizedTime | `DateTimeOffset`, or `DateTime` (taken as UTC if its `Kind` is unspecified) | `Asn1Time`, or `Date` |
-| REAL | `double`, `float`, `decimal`, `int`, `long`; or a `Node` | `number`; or a `Node` |
-| ANY, open types, EXTERNAL... | A `Node`, or the encoded bytes; for an open type whose type an object set gives, also a value of that type | The same |
-| Any type | An `Asn1Element` decoded before | The same |
-| Any type | A value read with `AsDynamic()` | A value read with `Asn1Codec` |
+**Go**
+
+```go
+der, err := shop.Encode("Order", map[string]any{
+    "id":       42,
+    "customer": "Mario Rossi",
+    "status":   "shipped", // or 1
+    "items": []any{
+        map[string]any{"code": "A-100", "quantity": 2},
+        map[string]any{"code": "B-200", "quantity": 1},
+    },
+    "payment": &miniber.Choice{Alternative: "cash"},
+    // express is left out: absent, so FALSE, its DEFAULT
+}, miniber.DER)
+// 30 31 80 01 2A 81 0B 4D 61 72 69 6F 20 52 6F 73 73 69 83 01 01 A4 18 30 0A 80 05 41 2D 31 30 30 81 01 02 30 0A ...
+```
+
+| ASN.1 type | C# | JavaScript / TypeScript | Go |
+|------------|----|-------------------------| --- |
+| SEQUENCE, SET | `IDictionary<string, object?>` of component names (or `Asn1Fields`, below) | An object or a `Map` of component names (or `Asn1Fields`, below) | `map[string]any` of component names |
+| SEQUENCE OF, SET OF | Any `IEnumerable` of the element values | An array, or any iterable | A slice |
+| CHOICE | `new Asn1Choice("alternative", value)` | `new Asn1Choice("alternative", value)`, or an object with that one member: `{ cash: null }` | `&miniber.Choice{Alternative: "alternative", Value: value}` |
+| BOOLEAN | `bool` | `boolean` | `bool` |
+| INTEGER, ENUMERATED | Any integer type or `BigInteger`; or the name of a named number (`"shipped"`) | A `bigint`, or a `number` that is a safe integer; or the name | Any integer type or `*big.Int`; or the name of a named number |
+| NULL | `Asn1Null.Value` | `null` | `nil` |
+| BIT STRING | `BitString`, `byte[]`; with named bits, also the names of the bits set (`new[] { "read", "exec" }`) | `BitString`, `Uint8Array`; with named bits, also an array of the names | `miniber.BitString`; with named bits, also the names of the bits set, as a `[]string` |
+| OCTET STRING | `byte[]`; with `CONTAINING`, also the value of the type inside it (encoded with DER) | `Uint8Array`; with `CONTAINING`, also the value | `[]byte` |
+| OBJECT IDENTIFIER, RELATIVE-OID, character strings | `string` | `string` | `string` |
+| UTCTime, GeneralizedTime | `DateTimeOffset`, or `DateTime` (taken as UTC if its `Kind` is unspecified) | `Asn1Time`, or `Date` | `time.Time` |
+| REAL | `double`, `float`, `decimal`, `int`, `long`; or a `Node` | `number`; or a `Node` | `float64` |
+| ANY, open types, EXTERNAL... | A `Node`, or the encoded bytes; for an open type whose type an object set gives, also a value of that type | The same | A `*miniber.Node`, or the encoded bytes |
+| Any type | An `Asn1Element` decoded before | The same | A `*miniber.Element` decoded before |
+| Any type | A value read with `AsDynamic()` | A value read with `Asn1Codec` | What `Codec.Value` gives for a value of a generated type |
 
 Absent OPTIONAL components are left out of the dictionary (or given as `null`; JavaScript: also `undefined`). DEFAULT components can be left out too; a value equal to the DEFAULT is not written (X.690 11.5). For a BIT STRING without named bits, trailing zero bits are part of the value: `'1010'B` is not the DEFAULT `'101'B`. A BIT STRING with named bits is always written without trailing zero bits (11.2.2), whether it is given as bit names, a `BitString` or `byte[]`: `new[] { "read", "exec" }` and `new BitString([0xA0], 0)` both give `03 02 05 A0`. With a SIZE constraint the bits are written as given, because the constraint can require trailing zeros. A missing required component, an unknown named number or an invalid value throw `ArgumentException` (JavaScript: `RangeError`), naming the path: `Order: component customer is missing.`
 
-`Encode` also takes an `Asn1Type`, a third argument for the rules (`shop.Encode("Item", value, EncodingRules.Cer)`) and a fourth to check the constraints of the schema before encoding (`checkConstraints: true`, [chapter 12](Decoding-with-a-schema)).
+In Go the rules are always given, as the third argument, and JSON and XML are written from an element: `shop.ElementOf("Item", value)` gives the element of a value. `Encode` also takes an `Asn1Type`, a third argument for the rules (`shop.Encode("Item", value, EncodingRules.Cer)`) and a fourth to check the constraints of the schema before encoding (`checkConstraints: true`, [chapter 12](Decoding-with-a-schema)).
 
 **Names of the keys.** Keys that are not ASN.1 names are matched without hyphens, underscores and case: `ship_to`, `shipTo` and `ShipTo` are `ship-to`. A key that matches no component throws.
 
@@ -111,6 +128,21 @@ const again = shop.encodeElement(back);                 // the same bytes as der
 const fromValues = shop.toJson("Item", { code: "C-1", quantity: 3 }, true);   // true: with line breaks and indentation
 ```
 
+**Go**
+
+```go
+order, err := shop.Decode(der, "Order", 0)
+
+json, err := shop.ToJSON(order, false)
+// {"id":42,"customer":"Mario Rossi","status":"shipped","items":[{"code":"A-100","quantity":2},{"code":"B-200","quantity":1}],"payment":{"cash":null}}
+
+back, err := shop.FromJSON(json, "Order", 0)
+again, err := shop.EncodeElement(back, miniber.DER) // the same bytes as der
+
+item, err := shop.ElementOf("Item", map[string]any{"code": "C-1", "quantity": 3})
+fromValues, err := shop.ToJSON(item, true) // true: with line breaks and indentation
+```
+
 | ASN.1 | JSON |
 |-------|------|
 | SEQUENCE, SET | An object; absent components, and those with their DEFAULT value, are left out |
@@ -148,6 +180,15 @@ const xml = shop.toXml(order);
 // <Order><id>42</id><customer>Mario Rossi</customer><status><shipped/></status><items><Item><code>A-100</code><quantity>2</quantity></Item>...</items><payment><cash/></payment></Order>
 
 const back = shop.fromXml(xml, "Order");
+```
+
+**Go**
+
+```go
+xml, err := shop.ToXML(order, false)
+// <Order><id>42</id><customer>Mario Rossi</customer><status><shipped/></status><items><Item><code>A-100</code><quantity>2</quantity></Item>...</items><payment><cash/></payment></Order>
+
+back, err := shop.FromXML(xml, "Order", 0)
 ```
 
 | ASN.1 | XML |
@@ -202,6 +243,21 @@ const changed = shop.encode("Order", {
 const same = shop.encodeElement(order);               // a decoded element, encoded again
 ```
 
+**Go**
+
+```go
+order, err := shop.Decode(der, "Order", 0)
+
+changed, err := shop.Encode("Order", map[string]any{
+    "id":       order.Field("id"),
+    "customer": "Anna Bianchi", // the new value
+    "status":   order.Field("status"),
+    "items":    order.Field("items"),
+}, miniber.DER)
+
+unchanged, err := shop.EncodeElement(order, miniber.DER) // a decoded element, encoded again
+```
+
 `Encode(element)` (JavaScript: `encodeElement(element)`) builds the encoding from the values, so it is canonical for the rules: a DEFAULT value written out in BER doesn't come back. For a byte-for-byte copy of BER data, use `Encoder.Encode(element.Node, EncodingRules.Ber)`.
 
 **Keeping extensions.** An extensible type (`...`) decoded with an older version of the schema keeps the newer components in `UnknownExtensions`. `Encode(element)` writes them back; to write them with changed values, use `Asn1Fields`, a dictionary (JavaScript: a `Map`) that carries them:
@@ -239,6 +295,8 @@ fields.unknownExtensions.push(...old.unknownExtensions); // written after the kn
 const updated = shop.encode("Order", fields);            // the newer version still reads its "note"
 ```
 
+In Go a map has no place for the components that are not known. A decoded element given as it is keeps them, and so do the generated types, in their `UnknownExtensions` field ([chapter 14](Generated-code)).
+
 **Nodes from values.** `ToNode(type, value)` builds the node instead of the bytes (in JavaScript the type can also be given by name), to nest it in nodes built by hand:
 
 **C#**
@@ -253,4 +311,11 @@ byte[] both = Encoder.Encode(Node.Sequence(item, Node.Null())); // 30 0C 30 08 8
 ```ts
 const item = shop.toNode("Item", { code: "C-1", quantity: 3 });
 const both = encode(Node.sequence(item, Node.null())); // 30 0C 30 08 80 03 43 2D 31 81 01 03 05 00
+```
+
+**Go**
+
+```go
+itemNode, err := shop.ToNode("Item", map[string]any{"code": "C-1", "quantity": 3})
+both, err := miniber.NewSequence(itemNode, miniber.NewNull()).Encode(miniber.DER) // 30 0C 30 08 80 03 43 2D 31 81 01 03 05 00
 ```

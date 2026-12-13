@@ -1,4 +1,4 @@
-*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial, and what differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript).*
+*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial; in Go they are those of the package `miniber`, and what can fail returns an `error`. What differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript) and [Go](Go).*
 
 `Asn1Schema.Decode` reads data as a value of a type and gives an `Asn1Element`: named fields, typed values, and the node each value came from.
 
@@ -37,27 +37,46 @@ const paidWith = order.field("payment").choice;         // "cash"
 const code = order.get("items").items[1].field("code").text; // "B-200"
 ```
 
-`Decode` also takes an `Asn1Type` instead of the type name. `Decode(node, type)` (JavaScript: `decodeNode(node, type)`) decodes a node already decoded, e.g. one of the nodes `TryParseSubNodes` gave for the contents of an OCTET STRING; `Decode(node, type, options)` does it with `RequireDer`, `RequireCer` or `CheckConstraints`, for the rules that need the schema.
+**Go**
 
-What an `Asn1Element` gives:
+```go
+// data: the order encoded in chapter 13.
+order, err := shop.Decode(data, "Order", miniber.RequireDER)
 
-| C# | JavaScript / TypeScript | Meaning |
-|----|-------------------------|---------|
-| `Name` | `name` | The component name, or the type name for the outermost element. |
-| `Type`, `Definition`, `Kind` | `type`, `definition`, `kind` | The type at this position (with its tag), the resolved definition, its kind. |
-| `Node` | `node` | The node the value came from, with its `Offset`. |
-| `Value` | `value` | The value as an object. C#: `bool`, `BigInteger` (INTEGER and ENUMERATED), `string`, `byte[]`, `BitString`, `DateTimeOffset`. JavaScript: `boolean`, `bigint`, `string`, `Uint8Array`, `BitString`, `Asn1Time`. In both a `Node` for ANY and open types, and `null` for NULL and for constructed types. |
-| `Boolean`, `Text`, `Bytes`, `Bits`, `ObjectIdentifier`, `Real` | `boolean`, `text`, `bytes`, `bits`, `objectIdentifier`, `real` | The value, typed. The wrong one throws `InvalidOperationException` (JavaScript: `TypeError`): `customer is UTF8String, not BOOLEAN.` |
-| `Integer`, `Int32`, `Int64` | `integer`, `number` | An INTEGER or ENUMERATED: C# as `BigInteger`, `int` or `long`; JavaScript as `bigint` or `number`. `Int32`, `Int64` and `number` throw `Asn1ParseException` (`Asn1ParseError`) when the value in the data doesn't fit them. |
-| `Time` | `time` | A `DateTimeOffset`; JavaScript: an `Asn1Time` ([chapter 5](Reading-values)). |
-| `NamedValue`, `NamedBits` | `namedValue`, `namedBits` | The name of an INTEGER or ENUMERATED value; the names of the bits set in a BIT STRING. |
-| `Fields`, `this[name]` | `fields`, `field(name)` | SEQUENCE and SET components; `element["name"]` (`element.field("name")`) is `null` for a name that doesn't exist. |
-| `Items` | `items` | SEQUENCE OF and SET OF elements. |
-| `Choice`, `Chosen` | `choice`, `chosen` | The name of the chosen CHOICE alternative and its element. |
-| `IsDefault` | `isDefault` | `true` for an absent component given with its DEFAULT value. |
-| `DefinedValue` | `definedValue` | The value decoded with the type found for it: of an ANY DEFINED BY or an open type, and the value inside an OCTET STRING with `CONTAINING` (see below). |
-| `UnknownExtensions` | `unknownExtensions` | Components of later versions of the type, as nodes. |
-| `Get("a.b.c")` | `get("a.b.c")` | An element by path; `null` if a step is missing. CHOICE alternatives are steps too: `order.Get("payment.cash")`. |
+id, err := order.Field("id").Int64()             // 42 (Integer: a *big.Int)
+customer, err := order.Field("customer").Text()  // "Mario Rossi"
+express, err := order.Field("express").Boolean() // false, from the DEFAULT (IsDefault is true)
+status := order.Field("status").NamedValue()     // "shipped" (Int64: 1)
+for _, item := range order.Field("items").Items() {
+    code, _ := item.Field("code").Text()
+    quantity, _ := item.Field("quantity").Int64()
+    fmt.Printf("%s x%d\n", code, quantity) // A-100 x2, B-200 x1
+}
+paidWith := order.Field("payment").Choice()                     // "cash"
+code, err := order.Get("items").Items()[1].Field("code").Text() // "B-200"
+```
+
+`Decode` also takes an `Asn1Type` instead of the type name (in Go, `miniber.SchemaDecoder{Schema: shop, Options: options}.Decode(data, type)`, which has the limits of [chapter 8](Untrusted-data-and-errors) too). `Decode(node, type)` (JavaScript: `decodeNode(node, type)`; Go: `shop.DecodeNode(node, "Type", options)`) decodes a node already decoded, e.g. one of the nodes `TryParseSubNodes` gave for the contents of an OCTET STRING; `Decode(node, type, options)` does it with `RequireDer`, `RequireCer` or `CheckConstraints`, for the rules that need the schema.
+
+What an `Asn1Element` gives. In Go it is a `*miniber.Element`, and what it gives are methods; those that read a value return it with an `error`, and all can be called on a `nil` element, which a name that doesn't exist gives:
+
+| C# | JavaScript / TypeScript | Go | Meaning |
+|----|-------------------------| --- |---------|
+| `Name` | `name` | `Name()` | The component name, or the type name for the outermost element. |
+| `Type`, `Definition`, `Kind` | `type`, `definition`, `kind` | `Type()`, `Definition()`, `Kind()` | The type at this position (with its tag), the resolved definition, its kind. |
+| `Node` | `node` | `Node()` | The node the value came from, with its `Offset`. |
+| `Value` | `value` | `Value()`: a `bool`, a `*big.Int`, a `string`, a `[]byte`, a `miniber.BitString`, a `time.Time`, a `*miniber.Node` | The value as an object. C#: `bool`, `BigInteger` (INTEGER and ENUMERATED), `string`, `byte[]`, `BitString`, `DateTimeOffset`. JavaScript: `boolean`, `bigint`, `string`, `Uint8Array`, `BitString`, `Asn1Time`. In both a `Node` for ANY and open types, and `null` for NULL and for constructed types. |
+| `Boolean`, `Text`, `Bytes`, `Bits`, `ObjectIdentifier`, `Real` | `boolean`, `text`, `bytes`, `bits`, `objectIdentifier`, `real` | `Boolean()`, `Text()`, `Bytes()`, `Bits()`, `ObjectIdentifier()`, `Real()`: the wrong one returns a `*miniber.ValueError` | The value, typed. The wrong one throws `InvalidOperationException` (JavaScript: `TypeError`): `customer is UTF8String, not BOOLEAN.` |
+| `Integer`, `Int32`, `Int64` | `integer`, `number` | `Integer()` (a `*big.Int`), `Int64()` | An INTEGER or ENUMERATED: C# as `BigInteger`, `int` or `long`; JavaScript as `bigint` or `number`. `Int32`, `Int64` and `number` throw `Asn1ParseException` (`Asn1ParseError`) when the value in the data doesn't fit them. |
+| `Time` | `time` | `Time()` (a `time.Time`) | A `DateTimeOffset`; JavaScript: an `Asn1Time` ([chapter 5](Reading-values)). |
+| `NamedValue`, `NamedBits` | `namedValue`, `namedBits` | `NamedValue()`, `NamedBits()` | The name of an INTEGER or ENUMERATED value; the names of the bits set in a BIT STRING. |
+| `Fields`, `this[name]` | `fields`, `field(name)` | `Fields()`, `Field(name)` | SEQUENCE and SET components; `element["name"]` (`element.field("name")`) is `null` for a name that doesn't exist. |
+| `Items` | `items` | `Items()` | SEQUENCE OF and SET OF elements. |
+| `Choice`, `Chosen` | `choice`, `chosen` | `Choice()`, `Chosen()` | The name of the chosen CHOICE alternative and its element. |
+| `IsDefault` | `isDefault` | `IsDefault()` | `true` for an absent component given with its DEFAULT value. |
+| `DefinedValue` | `definedValue` | `DefinedValue()` | The value decoded with the type found for it: of an ANY DEFINED BY or an open type, and the value inside an OCTET STRING with `CONTAINING` (see below). |
+| `UnknownExtensions` | `unknownExtensions` | `UnknownExtensions()` | Components of later versions of the type, as nodes. |
+| `Get("a.b.c")` | `get("a.b.c")` | `Get("a.b.c")` | An element by path; `null` if a step is missing. CHOICE alternatives are steps too: `order.Get("payment.cash")`. |
 
 `Text` also works on time types, giving the encoded text (`20600101000000Z`). `ToString()` gives the whole value in a notation close to ASN.1, for logs and debugging; an INTEGER longer than 64 octets is written as its size (`<INTEGER, 300000 bytes>`).
 
@@ -85,6 +104,14 @@ schema.decode(Uint8Array.of(0x30, 0x06, 0x80, 0x01, 0x01, 0x81, 0x01, 0x00), "S"
 // Asn1ParseError: S.b: Not valid DER: a value equal to the DEFAULT must not be encoded (11.5) (offset 5).
 ```
 
+**Go**
+
+```go
+// S ::= SEQUENCE { a INTEGER, b BOOLEAN DEFAULT FALSE }, AUTOMATIC TAGS, with b written as FALSE.
+_, err = schema.Decode([]byte{0x30, 0x06, 0x80, 0x01, 0x01, 0x81, 0x01, 0x00}, "S", miniber.RequireDER)
+// *miniber.ParseError: S.b: Not valid DER: a value equal to the DEFAULT must not be encoded (11.5) (offset 5).
+```
+
 **Constraints.** `DecodeOptions.CheckConstraints` checks the values against the constraints of their types, with or without a strict option:
 
 **C#**
@@ -101,6 +128,14 @@ schema.Decode(data, "Key", DecodeOptions.CheckConstraints);
 // Key ::= OCTET STRING (SIZE (16)), given 2 octets.
 schema.decode(data, "Key", DecodeOptions.CheckConstraints);
 // Asn1ParseError: Key: the size 2 is not allowed by the constraint (SIZE (16)) (offset 0).
+```
+
+**Go**
+
+```go
+// Key ::= OCTET STRING (SIZE (16)), given 2 octets.
+_, err = schema.Decode(data, "Key", miniber.CheckConstraints)
+// *miniber.ParseError: Key: the size 2 is not allowed by the constraint (SIZE (16)) (offset 0).
 ```
 
 | Constraint | Example | Checked on |
@@ -155,6 +190,25 @@ const a = alg.decode(data, "AlgorithmIdentifier", {
 const curve = a.field("parameters").definedValue.objectIdentifier; // "1.2.840.10045.3.1.7"
 ```
 
+In Go the table is a field of a `miniber.SchemaDecoder`, which decodes with a `*miniber.Type`:
+
+**Go**
+
+```go
+alg, err := miniber.ParseSchema(`A DEFINITIONS ::= BEGIN
+    AlgorithmIdentifier ::= SEQUENCE { algorithm OBJECT IDENTIFIER, parameters ANY DEFINED BY algorithm OPTIONAL }
+    Curve ::= OBJECT IDENTIFIER
+END`)
+
+curveType, err := alg.Type("Curve")
+algorithmIdentifier, err := alg.Type("AlgorithmIdentifier")
+decoder := miniber.SchemaDecoder{Schema: alg, DefinedBy: map[string]*miniber.Type{
+    "1.2.840.10045.2.1": curveType, // id-ecPublicKey: the parameters are a curve
+}}
+a, err := decoder.Decode(data, algorithmIdentifier)
+curve, err := a.Field("parameters").DefinedValue().ObjectIdentifier() // "1.2.840.10045.3.1.7"
+```
+
 **Types found in the object sets.** Modules written with information objects (as those of RFC 5912) say themselves which type goes with which identifier: no table is needed. The value of an open type with a table constraint is decoded with the type the object set gives for the identifying component, and so is the value inside an `OCTET STRING (CONTAINING ...)`:
 
 **C#**
@@ -199,6 +253,28 @@ const extension = pkix.decode(data, "Extension");
 const id = extension.field("extnID").objectIdentifier;                    // "2.5.29.19"
 const bytes = extension.field("extnValue").bytes;                         // the OCTET STRING, as always
 const ca = extension.field("extnValue").definedValue.field("cA").boolean; // the BasicConstraints inside it
+```
+
+**Go**
+
+```go
+pkix, err := miniber.ParseSchema(`M DEFINITIONS ::= BEGIN
+    EXTENSION ::= CLASS { &id OBJECT IDENTIFIER UNIQUE, &ExtnType }
+        WITH SYNTAX { SYNTAX &ExtnType IDENTIFIED BY &id }
+    Extension ::= SEQUENCE {
+        extnID     EXTENSION.&id({CertExtensions}),
+        critical   BOOLEAN DEFAULT FALSE,
+        extnValue  OCTET STRING (CONTAINING EXTENSION.&ExtnType({CertExtensions}{@extnID}))
+    }
+    ext-BasicConstraints EXTENSION ::= { SYNTAX BasicConstraints IDENTIFIED BY { 2 5 29 19 } }
+    CertExtensions EXTENSION ::= { ext-BasicConstraints, ... }
+    BasicConstraints ::= SEQUENCE { cA BOOLEAN DEFAULT FALSE, pathLenConstraint INTEGER (0..MAX) OPTIONAL }
+END`)
+
+extension, err := pkix.Decode(data, "Extension", 0)
+extnID, err := extension.Field("extnID").ObjectIdentifier()                  // "2.5.29.19"
+octets, err := extension.Field("extnValue").Bytes()                          // the OCTET STRING, as always
+ca, err := extension.Field("extnValue").DefinedValue().Field("cA").Boolean() // the BasicConstraints inside it
 ```
 
 `Value` (and `Bytes`) is what it was: the node of an open type, the bytes of an OCTET STRING. `DefinedValue` is the value read with the type found, or null when there is none: an identifier the set doesn't have, an object without that type. The same holds for `values SET OF ATTRIBUTE.&Type({Set}{@type})` (each item has its `DefinedValue`), for a contents constraint with a plain type (`OCTET STRING (CONTAINING BasicConstraints)`, also on a BIT STRING of whole octets), and inside parameterized types (`Extensions{{CertExtensions}}`). A `definedBy` table given to `Decode` is asked first, also for open types.
@@ -261,6 +337,8 @@ const again = codec.encode({ ...order, customer: "Anna Bianchi" });
 
 The values are those of the TypeScript types of [chapter 14](Generated-code), which describe them to the compiler: the table "ASN.1 and TypeScript" there says what each type gives. `fromElement(element)` gives the plain value of an element already decoded.
 
+In Go the plain values are structs, read and written by a `miniber.Codec`: see [chapter 14](Generated-code).
+
 **A real example: an X.509 certificate**, with the RFC 5280 modules:
 
 **C#**
@@ -294,6 +372,23 @@ const notAfter = certificate.get("tbsCertificate.validity.notAfter").time.date; 
 for (const extension of certificate.get("tbsCertificate.extensions").items) {
     const id = extension.field("extnID").objectIdentifier;
     const critical = extension.field("critical").boolean;                        // FALSE if absent (isDefault)
+}
+```
+
+**Go**
+
+```go
+// explicit88, implicit88: the texts of PKIX1Explicit88.asn and PKIX1Implicit88.asn; der: the certificate
+pkix, err := miniber.ParseSchema(explicit88, implicit88)
+
+certificate, err := pkix.Decode(der, "Certificate", miniber.RequireDER)
+
+version, err := certificate.Get("tbsCertificate.version").Int64()           // 2 (NamedValue: "v3")
+notAfter, err := certificate.Get("tbsCertificate.validity.notAfter").Time() // through the Time CHOICE
+for _, extension := range certificate.Get("tbsCertificate.extensions").Items() {
+    id, _ := extension.Field("extnID").ObjectIdentifier()
+    critical, _ := extension.Field("critical").Boolean() // FALSE if absent (IsDefault)
+    fmt.Println(id, critical)
 }
 ```
 

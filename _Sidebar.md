@@ -24,4 +24,5 @@
 * [Upgrading](Upgrading)
 * [MiniBer Explorer](MiniBer-Explorer)
 * [JavaScript and TypeScript](JavaScript-and-TypeScript)
+* [Go](Go)
 * [Building and testing](Building-and-testing)

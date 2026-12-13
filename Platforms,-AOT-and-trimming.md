@@ -16,3 +16,12 @@ The npm package is written in TypeScript and published as JavaScript with its ty
 * **Bundlers**: the package says it has no side effects, so what a program doesn't import can be left out of its bundle.
 * **TypeScript**: the declarations are in the package; nothing else to install. The generated types of [chapter 14](Generated-code) are compiled with strict settings in the tests.
 * The `miniber` command (`npx miniber generate`) needs Node.js.
+
+## Go
+
+The Go module is `github.com/spallaro/miniber-go/v4`, with no dependencies beyond the standard library.
+
+* **Go** 1.23 or later, on every system and architecture Go has: nothing of the library is tied to one, and the tests pass on 32 bits too.
+* **Goroutines**: nodes, a parsed schema and a `Codec` don't change once made, and can be used by several goroutines at once.
+* **Versions**: the module has the version number of the NuGet and of the npm package. The `/v4` at the end of its path is the major version, as Go wants it written.
+* The `miniber` command (`go run github.com/spallaro/miniber-go/v4/cmd/miniber generate`) needs the Go toolchain.

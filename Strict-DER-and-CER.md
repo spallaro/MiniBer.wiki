@@ -1,6 +1,6 @@
-*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial, and what differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript).*
+*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial; in Go they are those of the package `miniber`, and what can fail returns an `error`. What differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript) and [Go](Go).*
 
-By default the decoder accepts any BER. `DecodeOptions.RequireDer` and `DecodeOptions.RequireCer` reject data that breaks the DER or CER rules, with an `Asn1ParseException` (JavaScript: `Asn1ParseError`) naming the X.690 clause and the offset; the messages are the same in the two libraries:
+By default the decoder accepts any BER. `DecodeOptions.RequireDer` and `DecodeOptions.RequireCer` reject data that breaks the DER or CER rules, with an `Asn1ParseException` (JavaScript: `Asn1ParseError`; Go: a `*miniber.ParseError`) naming the X.690 clause and the offset; the messages are the same in the three libraries:
 
 **C#**
 
@@ -30,7 +30,21 @@ decode(Uint8Array.of(0x30, 0x02, 0x05, 0x00), DecodeOptions.RequireCer);
 // Asn1ParseError: Not valid CER: constructed encodings must use the indefinite length form (9.1) (offset 0).
 ```
 
-`RequireDer | RequireCer` throws `ArgumentException` (JavaScript: `RangeError`).
+**Go**
+
+```go
+// BOOLEAN TRUE must be 0xFF in DER.
+_, err := miniber.Decode([]byte{0x01, 0x01, 0x01}, miniber.RequireDER)
+// *miniber.ParseError: Not valid DER: BOOLEAN TRUE must be 0xFF, found 0x01 (11.1) (offset 0).
+
+_, err = miniber.Decode([]byte{0x30, 0x80, 0x05, 0x00, 0x00, 0x00}, miniber.RequireDER)
+// *miniber.ParseError: Not valid DER: lengths must use the definite form (10.1) (offset 0).
+
+_, err = miniber.Decode([]byte{0x30, 0x02, 0x05, 0x00}, miniber.RequireCER)
+// *miniber.ParseError: Not valid CER: constructed encodings must use the indefinite length form (9.1) (offset 0).
+```
+
+`RequireDer | RequireCer` throws `ArgumentException` (JavaScript: `RangeError`; Go: a `*miniber.ValueError`).
 
 Checked rules:
 

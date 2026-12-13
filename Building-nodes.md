@@ -1,6 +1,6 @@
-*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial, and what differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript).*
+*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial; in Go they are those of the package `miniber`, and what can fail returns an `error`. What differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript) and [Go](Go).*
 
-Factory methods on `Node` build nodes with canonical (DER) contents:
+Factory methods on `Node` (in Go, functions of the package: `miniber.NewSequence`, `miniber.NewInt`) build nodes with canonical (DER) contents:
 
 **C#**
 
@@ -24,24 +24,35 @@ const node = Node.sequence(
     Node.integer(5).implicit(Tag.context(0)));
 ```
 
-| C# | JavaScript / TypeScript | ASN.1 type |
-|----|-------------------------|------------|
-| `Node.Boolean(bool)` | `Node.boolean(boolean)` | BOOLEAN |
-| `Node.Integer(long)`, `Node.Integer(BigInteger)` | `Node.integer(bigint \| number)` | INTEGER (`-129` is `02 02 FF 7F`) |
-| `Node.Enumerated(int)` | `Node.enumerated(number)` | ENUMERATED |
-| `Node.Null()` | `Node.null()` | NULL |
-| `Node.Real(double)` | `Node.real(number)` | REAL, in the form DER and CER require: base 2 (`1.5` is `09 03 80 FF 03`), special octets for infinities, NaN and minus zero |
-| `Node.BitString(BitString)`, `Node.BitString(byte[] bytes, int unusedBits = 0)` | `Node.bitString(BitString)`, `Node.bitString(Uint8Array, unusedBits?)` | BIT STRING |
-| `Node.OctetString(byte[])` | `Node.octetString(Uint8Array)` | OCTET STRING |
-| `Node.ObjectIdentifier(string)`, `Node.RelativeObjectIdentifier(string)` | `Node.objectIdentifier(string)`, `Node.relativeObjectIdentifier(string)` | OBJECT IDENTIFIER, RELATIVE-OID |
-| `Node.Utf8String`, `Node.PrintableString`, `Node.IA5String` | `Node.utf8String`, `Node.printableString`, `Node.ia5String` | Character strings (an error for a character the type can't hold, an unpaired surrogate included) |
-| `Node.String(UniversalTypes type, string)` | `Node.string(UniversalTypes, string)` | Any character string type, checked against its character set |
-| `Node.UtcTime(DateTimeOffset)`, `Node.GeneralizedTime(DateTimeOffset)` | `Node.utcTime(Date \| Asn1Time)`, `Node.generalizedTime(Date \| Asn1Time)` | Times, written in UTC (`Z`); UTCTime only for years 1950 to 2049 |
-| `Node.Sequence(...)`, `Node.Set(...)`, `Node.SetOf(...)` | `Node.sequence(...)`, `Node.set(...)`, `Node.setOf(...)` | SEQUENCE (also SEQUENCE OF), SET, SET OF |
-| `Node.Create(Tag, byte[] contents)` | `Node.create(Tag, Uint8Array)` | Any primitive value |
-| `Node.Create(Tag, params Node[] nodes)` | `Node.create(Tag, ...nodes)` | Any constructed value |
+**Go**
 
-A value a factory can't take (a character its string type doesn't allow, a year UTCTime can't write) throws `ArgumentException` in C# and `RangeError` in JavaScript.
+```go
+// AlgorithmIdentifier { rsaEncryption, NULL }, plus an implicitly tagged integer.
+node := miniber.NewSequence(
+    miniber.NewSequence(
+        miniber.NewObjectIdentifier("1.2.840.113549.1.1.1"),
+        miniber.NewNull()),
+    miniber.NewInt(5).Implicit(miniber.ContextTag(0)))
+```
+
+| C# | JavaScript / TypeScript | Go | ASN.1 type |
+|----|-------------------------| --- |------------|
+| `Node.Boolean(bool)` | `Node.boolean(boolean)` | `miniber.NewBoolean(bool)` | BOOLEAN |
+| `Node.Integer(long)`, `Node.Integer(BigInteger)` | `Node.integer(bigint \| number)` | `miniber.NewInt(int64)`, `miniber.NewInteger(*big.Int)` | INTEGER (`-129` is `02 02 FF 7F`) |
+| `Node.Enumerated(int)` | `Node.enumerated(number)` | `miniber.NewEnumerated(int)` | ENUMERATED |
+| `Node.Null()` | `Node.null()` | `miniber.NewNull()` | NULL |
+| `Node.Real(double)` | `Node.real(number)` | `miniber.NewReal(float64)` | REAL, in the form DER and CER require: base 2 (`1.5` is `09 03 80 FF 03`), special octets for infinities, NaN and minus zero |
+| `Node.BitString(BitString)`, `Node.BitString(byte[] bytes, int unusedBits = 0)` | `Node.bitString(BitString)`, `Node.bitString(Uint8Array, unusedBits?)` | `miniber.NewBitString(BitString)`, `miniber.NewBits([]byte, unusedBits)` | BIT STRING |
+| `Node.OctetString(byte[])` | `Node.octetString(Uint8Array)` | `miniber.NewOctetString([]byte)` | OCTET STRING |
+| `Node.ObjectIdentifier(string)`, `Node.RelativeObjectIdentifier(string)` | `Node.objectIdentifier(string)`, `Node.relativeObjectIdentifier(string)` | `miniber.NewObjectIdentifier(string)`, `miniber.NewRelativeOID(string)` | OBJECT IDENTIFIER, RELATIVE-OID |
+| `Node.Utf8String`, `Node.PrintableString`, `Node.IA5String` | `Node.utf8String`, `Node.printableString`, `Node.ia5String` | `miniber.NewUTF8String`, `miniber.NewPrintableString`, `miniber.NewIA5String` | Character strings (an error for a character the type can't hold, an unpaired surrogate included) |
+| `Node.String(UniversalTypes type, string)` | `Node.string(UniversalTypes, string)` | `miniber.NewString(UniversalType, string)` | Any character string type, checked against its character set |
+| `Node.UtcTime(DateTimeOffset)`, `Node.GeneralizedTime(DateTimeOffset)` | `Node.utcTime(Date \| Asn1Time)`, `Node.generalizedTime(Date \| Asn1Time)` | `miniber.NewUTCTime(time.Time)`, `miniber.NewGeneralizedTime(time.Time)` | Times, written in UTC (`Z`); UTCTime only for years 1950 to 2049 |
+| `Node.Sequence(...)`, `Node.Set(...)`, `Node.SetOf(...)` | `Node.sequence(...)`, `Node.set(...)`, `Node.setOf(...)` | `miniber.NewSequence(...)`, `miniber.NewSet(...)`, `miniber.NewSetOf(...)` | SEQUENCE (also SEQUENCE OF), SET, SET OF |
+| `Node.Create(Tag, byte[] contents)` | `Node.create(Tag, Uint8Array)` | `miniber.NewNode(Tag, []byte)` | Any primitive value |
+| `Node.Create(Tag, params Node[] nodes)` | `Node.create(Tag, ...nodes)` | `miniber.NewConstructed(Tag, ...*Node)` | Any constructed value |
+
+A value a factory can't take (a character its string type doesn't allow, a year UTCTime can't write) throws `ArgumentException` in C# and `RangeError` in JavaScript. In Go the functions always return a node, so that they can be written one inside the other: a node that could not be built holds the error, a `*miniber.ValueError`, which `node.Err()` tells and `Encode` returns.
 
 The constructed factories take the nodes as arguments, or a collection of them (`IEnumerable<Node>`; JavaScript: any iterable).
 
@@ -63,6 +74,15 @@ Node.integer(5).implicit(Tag.context(0)); // [0] IMPLICIT INTEGER: 80 01 05
 Node.integer(5).explicit(Tag.context(1)); // [1] EXPLICIT INTEGER: A1 03 02 01 05
 Node.create(Tag.application(5), Uint8Array.of(0x01, 0x02));    // 45 02 01 02
 Node.create(Tag.private(3), Node.null(), Node.boolean(false)); // E3 05 05 00 01 01 00
+```
+
+**Go**
+
+```go
+miniber.NewInt(5).Implicit(miniber.ContextTag(0))                                            // [0] IMPLICIT INTEGER: 80 01 05
+miniber.NewInt(5).Explicit(miniber.ContextTag(1))                                            // [1] EXPLICIT INTEGER: A1 03 02 01 05
+miniber.NewNode(miniber.ApplicationTag(5), []byte{0x01, 0x02})                               // 45 02 01 02
+miniber.NewConstructed(miniber.PrivateTag(3), miniber.NewNull(), miniber.NewBoolean(false)) // E3 05 05 00 01 01 00
 ```
 
 `Implicit` returns a copy with the tag replaced; `Explicit` wraps the node in a constructed one. `Node.Create(tag, contents)` copies the contents.
@@ -95,6 +115,20 @@ const changed = tree.withNodes(
 const der = encode(changed);                               // 30 0E A0 03 02 01 05 31 07 02 01 09 02 02 01 2C
 ```
 
+**Go**
+
+```go
+nodes, err := miniber.Decode(data, 0)
+tree := nodes.At(0) // SEQUENCE { [0] { 5 }, SET { 7 } }
+set := tree.Nodes().At(1)
+
+changed := tree.WithNodes(
+    tree.Nodes().At(0), // kept: nodes can be shared between trees
+    set.WithNodes(set.Nodes().At(0).WithContents([]byte{0x09}), miniber.NewInt(300)))
+
+der, err := changed.Encode(miniber.DER) // 30 0E A0 03 02 01 05 31 07 02 01 09 02 02 01 2C
+```
+
 `Set` and `SetOf` differ only in the order DER and CER give them: SET components by tag, SET OF components by encoding.
 
 **C#**
@@ -109,4 +143,11 @@ Node.Set(Node.Utf8String("a"), Node.Boolean(true)); // DER: 31 06 01 01 FF 0C 01
 ```ts
 Node.setOf(Node.integer(300), Node.integer(2));     // DER: 31 07 02 01 02 02 02 01 2C
 Node.set(Node.utf8String("a"), Node.boolean(true)); // DER: 31 06 01 01 FF 0C 01 61
+```
+
+**Go**
+
+```go
+miniber.NewSetOf(miniber.NewInt(300), miniber.NewInt(2))            // DER: 31 07 02 01 02 02 02 01 2C
+miniber.NewSet(miniber.NewUTF8String("a"), miniber.NewBoolean(true)) // DER: 31 06 01 01 FF 0C 01 61
 ```
