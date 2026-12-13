@@ -65,7 +65,7 @@ go vet ./...
 go test ./...
 ```
 
-Nothing is needed but Go. `go test -short ./...` leaves out the tests that run the `go` command themselves: those that compile the generated types of all the modules of the tests, and those of the examples of this guide. `internal/gentest` is a package of generated types kept in the repository, with tests that use them and one that fails if they are not what the generator writes now (`go generate ./internal/gentest` writes them again). The decoders, the parser of the modules and the readers of JSON and XML have fuzz tests (`go test -fuzz FuzzDecode .`), whose inputs are in `testdata/fuzz`.
+Nothing is needed but Go. `go test -short ./...` leaves out the tests that run the `go` command themselves: those that compile the generated types of all the modules of the tests, and those of the examples of this guide. `internal/gentest` is a package of generated types kept in the repository, with tests that use them and one that fails if they are not what the generator writes now (`go generate ./internal/gentest` writes them again). The decoders, the parser of the modules and the readers of JSON and XML have fuzz tests (`go test -fuzz FuzzDecode .`), whose inputs are in `testdata/fuzz`. `go test -race ./...` runs the tests with the race detector, which is what checks the tests that read the same nodes, schema and codecs from several goroutines; on Windows it needs a C compiler (GCC with mingw-w64) on the `PATH`.
 
 ## The same data for the libraries
 
