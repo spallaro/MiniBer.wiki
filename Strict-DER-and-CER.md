@@ -1,6 +1,6 @@
-*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial; in Go they are those of the package `miniber`, and what can fail returns an `error`. What differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript) and [Go](Go).*
+*Names are written as in C#. In JavaScript, TypeScript and Dart they are the same with a small initial; in Go they are those of the package `miniber`, and what can fail returns an `error`. What differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript), [Go](Go) and [Dart](Dart).*
 
-By default the decoder accepts any BER. `DecodeOptions.RequireDer` and `DecodeOptions.RequireCer` reject data that breaks the DER or CER rules, with an `Asn1ParseException` (JavaScript: `Asn1ParseError`; Go: a `*miniber.ParseError`) naming the X.690 clause and the offset; the messages are the same in the three libraries:
+By default the decoder accepts any BER. `DecodeOptions.RequireDer` and `DecodeOptions.RequireCer` reject data that breaks the DER or CER rules, with an `Asn1ParseException` (JavaScript: `Asn1ParseError`; Go: a `*miniber.ParseError`) naming the X.690 clause and the offset; the messages are the same in the four libraries:
 
 **C#**
 
@@ -44,7 +44,21 @@ _, err = miniber.Decode([]byte{0x30, 0x02, 0x05, 0x00}, miniber.RequireCER)
 // *miniber.ParseError: Not valid CER: constructed encodings must use the indefinite length form (9.1) (offset 0).
 ```
 
-`RequireDer | RequireCer` throws `ArgumentException` (JavaScript: `RangeError`; Go: a `*miniber.ValueError`).
+**Dart**
+
+```dart
+// BOOLEAN TRUE must be 0xFF in DER.
+decode(Uint8List.fromList([0x01, 0x01, 0x01]), options: DecodeOptions.requireDer);
+// Asn1ParseException: Not valid DER: BOOLEAN TRUE must be 0xFF, found 0x01 (11.1) (offset 0).
+
+decode(Uint8List.fromList([0x30, 0x80, 0x05, 0x00, 0x00, 0x00]), options: DecodeOptions.requireDer);
+// Asn1ParseException: Not valid DER: lengths must use the definite form (10.1) (offset 0).
+
+decode(Uint8List.fromList([0x30, 0x02, 0x05, 0x00]), options: DecodeOptions.requireCer);
+// Asn1ParseException: Not valid CER: constructed encodings must use the indefinite length form (9.1) (offset 0).
+```
+
+`RequireDer | RequireCer` throws `ArgumentException` (JavaScript: `RangeError`; Go: a `*miniber.ValueError`; Dart: `ArgumentError`).
 
 Checked rules:
 

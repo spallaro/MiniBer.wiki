@@ -25,4 +25,5 @@
 * [MiniBer Explorer](MiniBer-Explorer)
 * [JavaScript and TypeScript](JavaScript-and-TypeScript)
 * [Go](Go)
+* [Dart](Dart)
 * [Building and testing](Building-and-testing)

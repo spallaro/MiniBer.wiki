@@ -1,11 +1,11 @@
-The three libraries write code from ASN.1 modules, so that a value is an object of the program with a member for each component, checked by the compiler:
+The four libraries write code from ASN.1 modules, so that a value is an object of the program with a member for each component, checked by the compiler:
 
-| | C# | TypeScript | Go |
-|---|----|------------| --- |
-| What writes it | A source generator in the NuGet package, at compile time | The `miniber generate` tool of the npm package, when it is run | The `miniber generate` command of the Go module, when it is run |
-| What it writes | A class for each SEQUENCE, SET and CHOICE, enums, a static class for each module | A type for each type of a module, and a constant with the same name that decodes and encodes its values | A type for each type of a module, and a variable that decodes and encodes its values |
-| The values | Objects of those classes | Plain objects, arrays, strings and numbers | Structs, slices, strings and numbers |
-| Decoding and encoding | `Order.Decode(data)`, `order.Encode()` | `Order.decode(data)`, `Order.encode(order)` | `OrderCodec.Decode(data, options)`, `OrderCodec.Encode(order, rules)` |
+| | C# | TypeScript | Go | Dart |
+|---|----|------------| --- | --- |
+| What writes it | A source generator in the NuGet package, at compile time | The `miniber generate` tool of the npm package, when it is run | The `miniber generate` command of the Go module, when it is run | The `generate` command of the Dart package, when it is run |
+| What it writes | A class for each SEQUENCE, SET and CHOICE, enums, a static class for each module | A type for each type of a module, and a constant with the same name that decodes and encodes its values | A type for each type of a module, and a variable that decodes and encodes its values | A class for each SEQUENCE and SET, a sealed class for each CHOICE, an enum for each ENUMERATED, each with what decodes and encodes its values |
+| The values | Objects of those classes | Plain objects, arrays, strings and numbers | Structs, slices, strings and numbers | Objects of those classes |
+| Decoding and encoding | `Order.Decode(data)`, `order.Encode()` | `Order.decode(data)`, `Order.encode(order)` | `OrderCodec.Decode(data, options)`, `OrderCodec.Encode(order, rules)` | `Order.decode(data)`, `order.encode()` |
 
 Both go through the schema of chapters [12](Decoding-with-a-schema) and [13](Encoding-with-a-schema), and follow the same rules. JavaScript without TypeScript has the same plain values, without the types: see "Without generating" at the end of this page.
 
@@ -359,21 +359,167 @@ delivered, err := shop.StatusCodec.Encode(shop.StatusDelivered, miniber.DER) // 
 
 **Extensions (Go).** Types with `...` keep what later versions add: a struct of a SEQUENCE or SET in its field `UnknownExtensions`, one of a CHOICE in `UnknownAlternative`; both are encoded back.
 
+## Dart: the `generate` command
+
+The Dart package has a command that writes Dart for ASN.1 modules: a class for each SEQUENCE and SET, a sealed class for each CHOICE and an enum for each ENUMERATED, each with what decodes and encodes its values.
+
+```
+dart run miniber:generate schemas --out lib/src/asn1
+```
+
+It takes files of modules, or folders (a folder stands for its `.asn` files), and writes in the folder of `--out` one library: `schema_asn1.dart`, which holds the modules themselves, and a part of it for each module, named after it (`shop_asn1.dart`). Modules that import from each other are given together. All the modules go in one library, so a program imports `schema_asn1.dart` alone.
+
+| Option | Meaning |
+|--------|---------|
+| `--out <folder>` | The folder to write the files in; it is created if it doesn't exist. Required. |
+| `--library <name>` | The name of the file of the library. Default: `schema_asn1.dart`. |
+| `--import <uri>` | What the code imports the library from. Default: `package:miniber/miniber.dart`. |
+| `--int` | Every INTEGER is an `int`, also without a range that says it is exact everywhere. |
+| `--no-format` | The files are left as they are written, not formatted with `dart format`. |
+
+Problems in the modules are written with their line, and nothing is generated; what could not be resolved (an import from a module not given) is a warning. `generateDart(texts)` does the same in a program, and gives the files as text (`files`, each with `name` and `text`, and `warnings`), not formatted; its `options`, a `GenerateOptions`, are those of the command (`allInt`, `library`, `import`).
+
+With `Shop.asn` from [chapter 11](ASN.1-modules) in the folder `schemas`, `shop_asn1.dart` has, with a comment on each type that says its ASN.1:
+
+```dart
+const idShop = '1.2.380.1';
+
+final class Order {
+  Order({
+    required this.id,
+    required this.customer,
+    this.express = false,
+    required this.status,
+    required this.items,
+    this.payment,
+    List<Node>? unknownExtensions,
+  }) : unknownExtensions = unknownExtensions ?? [];
+
+  int id;
+
+  String customer;
+
+  /// DEFAULT FALSE.
+  bool express;
+
+  Status status;
+
+  List<Item> items;
+
+  Payment? payment;
+
+  /// Components of later versions of the type, kept as they are.
+  List<Node> unknownExtensions;
+
+  // ...
+}
+```
+
+where `// ...` stands for what decodes and encodes an `Order`: the constructor `Order.fromElement`, `toValue`, the static `codec` (an `Asn1Codec<Order>`), `decode`, `encode`, `fromJsonText`, `toJsonText`, `fromXmlText` and `toXmlText`. `Item` is a class like it, and then, again without those members:
+
+```dart
+enum Status {
+  received(0),
+  shipped(1),
+  delivered(2);
+
+  // ...
+}
+
+sealed class Payment {
+  // ...
+}
+
+final class PaymentCard extends Payment {
+  PaymentCard(this.value) : super._();
+
+  Uint8List value;
+
+  // ...
+}
+
+final class PaymentCash extends Payment {
+  PaymentCash() : super._();
+
+  // ...
+}
+```
+
+A program imports the library (`import 'src/asn1/schema_asn1.dart';`), and the values are its objects:
+
+```dart
+final order = Order(
+    id: 42,
+    customer: 'Mario Rossi',
+    status: Status.shipped,
+    items: [Item(code: 'A-100', quantity: 2), Item(code: 'B-200', quantity: 1)],
+    payment: PaymentCash());
+
+final der = order.encode();                                        // the same bytes as shop.encode in chapter 13
+final back = Order.decode(der, options: DecodeOptions.requireDer); // an Order: back.express is false
+switch (back.payment) {
+  case PaymentCard(:final value):
+    print(value.length);                                           // a Uint8List
+  case PaymentCash():
+    print('cash');                                                 // cash
+  case null:
+    print('absent');
+}
+back.customer = 'Anna Bianchi';                                    // the fields can be changed: decode, change, encode again
+final json = back.toJsonText();                                    // and fromJsonText, toXmlText, fromXmlText
+final delivered = Status.codec.encode(Status.delivered);           // 0A 01 02
+final id = idShop;                                                 // "1.2.380.1"
+```
+
+Each class has `decode`, `encode`, `fromJsonText`, `toJsonText`, `fromXmlText` and `toXmlText`, and a `codec` (`Order.codec`, an `Asn1Codec<Order>`) with the same and more: `decodeNode`, `toNode`, the limits of `decode` ([chapter 8](Untrusted-data-and-errors)). An enum has the `codec`, and the `number` of each item. The classes don't define `==` or `toString`.
+
+The code has in itself what turns the objects into the values of the schema: no reflection, no build step other than the command, nothing but the package to depend on. So it runs on Flutter and on the web too.
+
+**ASN.1 and Dart.**
+
+| ASN.1 | Dart |
+|-------|------|
+| SEQUENCE, SET | a `final class`, with a field and a named parameter for each component: `required`, or nullable when the component is OPTIONAL |
+| A component with a DEFAULT | the parameter has the default when it is a BOOLEAN, an INTEGER that is an `int` or an ENUMERATED; otherwise it is nullable, and `null` stands for the default |
+| CHOICE | a `sealed class`, with a class for each alternative, named after the type and the alternative: `PaymentCash()`, `PaymentCard(value)` |
+| SEQUENCE OF, SET OF | `List<T>` |
+| ENUMERATED | an `enum`, with the `number` of each item; one that later versions can add to (`...`) has the item `unknown` too |
+| BIT STRING with named bits | a `BitString`, and a class beside it, named after the type with `Bits`, with a constant for the position of each named bit: `bits[RightsBits.read]` |
+| BOOLEAN | `bool` |
+| NULL | nothing when it must be there, a `bool` when it is OPTIONAL |
+| INTEGER | `int` when a range constraint says that its values are exact everywhere, the web included (within ±(2^53 − 1)), otherwise `BigInt`; with `--int`, always an `int` |
+| REAL | `double` |
+| OCTET STRING, BIT STRING | `Uint8List`, `BitString` |
+| OBJECT IDENTIFIER, RELATIVE-OID, character strings, DATE and the other times of X.680 | `String` |
+| UTCTime, GeneralizedTime | `DateTime` |
+| ANY, open types | `Node` |
+| Open types whose type an object set gives, OCTET STRING with `CONTAINING` | `Node` and `Uint8List`, as they are encoded, and one more field with the value as it was decoded, named after the first with `Decoded`: an `Asn1Element?` for a type found in an object set (`valueDecoded`), the Dart type for a contents constraint with a plain type. It is not used to encode. |
+
+**Names (Dart).** Fields, constants and the items of an enum are named after the components, the values and the items, without hyphens and with a small initial: `ship-to` is `shipTo`, `id-shop` is `idShop`. A name already taken gets a number (`aB2`), and one that is a reserved word an underscore (`default_`). A type written inside a component has a type of its own, named after the type it is in and the component (`OrderPayment`). A type that is not a class (`Ids ::= SEQUENCE OF OBJECT IDENTIFIER`) is a `typedef`, with a codec beside it: `idsCodec`. A type with the same name in two modules, or with a name of Dart or of the library (`List`), takes the name of its module in front (`DemoList`).
+
+**DEFAULT (Dart).** A component with a DEFAULT can be left out of the constructor, and a value equal to the DEFAULT is not encoded. Decoding gives the DEFAULT when the component is absent.
+
+**Values out of their types (Dart).** `decode` throws `Asn1ParseException` when an INTEGER doesn't fit the `int` of its field. A value that fits it but is out of its range, such as 5000 for `INTEGER (1..1000)`, is refused only with `DecodeOptions.checkConstraints`; `encode(checkConstraints: true)` checks the constraints before encoding.
+
+**Extensions (Dart).** Types with `...` keep what later versions add: a class of a SEQUENCE or SET in its field `unknownExtensions`, a CHOICE as one more class with the node, named after the type with `Unknown` (`PickUnknown` for `Pick ::= CHOICE { ..., ... }`); both are encoded back. The `unknown` item of an ENUMERATED doesn't keep its number, and can't be encoded.
+
+**Times (Dart).** A `DateTime` has no offset, and on the web it stops at the millisecond.
+
 ## Without generating
 
-`Asn1Codec` is part of the library, and gives the same plain values for any type of a schema: `new Asn1Codec(schema, "Order").decode(data)` ([chapter 12](Decoding-with-a-schema), "As plain values"). The generated types only say to the compiler what those values are, so a program in JavaScript uses `Asn1Codec` as it is. In C# the counterpart is `AsDynamic()`, in the same chapter. In Go a `miniber.Codec` works with any struct that has the tags the generator writes, so the types can also be written by hand: `miniber.NewCodec[Order](schema, "Order")`.
+`Asn1Codec` is part of the library, and gives the same plain values for any type of a schema: `new Asn1Codec(schema, "Order").decode(data)` ([chapter 12](Decoding-with-a-schema), "As plain values"). The generated types only say to the compiler what those values are, so a program in JavaScript uses `Asn1Codec` as it is. In C# the counterpart is `AsDynamic()`, in the same chapter. In Go a `miniber.Codec` works with any struct that has the tags the generator writes, so the types can also be written by hand: `miniber.NewCodec[Order](schema, "Order")`. In Dart an `Asn1Codec<T>` is given the two functions that turn an element into the object and the object into a value to encode, which is what the command writes: without generating, a program reads the elements of [chapter 12](Decoding-with-a-schema) and encodes the maps of [chapter 13](Encoding-with-a-schema).
 
-## The three, side by side
+## The four, side by side
 
-| | C# | TypeScript | Go |
-|---|----|------------| --- |
-| A SEQUENCE or SET | `sealed partial class` | `interface` | `struct` |
-| A CHOICE | A class with `Choice` and a property for each alternative | An object with one property, the alternative | A struct with a pointer for each alternative |
-| An ENUMERATED | `enum : long` | The names of the items | An integer type, with a constant for each item |
-| Named bits | `[Flags] enum : ulong` (the first 64 bits) | An array of names | Constants with the positions of the bits |
-| An INTEGER | `int`, `long` or `BigInteger` | `number` or `bigint` | `int64` or `*big.Int` |
-| A time | `DateTimeOffset` | `Asn1Time` | `time.Time` |
-| A value of the module | `ShopModule.IdShop` | `idShop` | `shop.IdShop` |
-| A type without a class | `ShopModule.EncodeStatus(Status.Delivered)` | `Status.encode("delivered")` | `shop.StatusCodec.Encode(shop.StatusDelivered, miniber.DER)` |
-| Later versions | `UnknownExtensions`, `UnknownAlternative` | `unknownExtensions`, `{ unknownAlternative: node }` | `UnknownExtensions`, `UnknownAlternative` |
-| Problems in the modules | Compiler diagnostics `MBG001`... | Written by the tool, with their line | Written by the command, with their line |
+| | C# | TypeScript | Go | Dart |
+|---|----|------------| --- | --- |
+| A SEQUENCE or SET | `sealed partial class` | `interface` | `struct` | `final class`, with a named parameter for each component |
+| A CHOICE | A class with `Choice` and a property for each alternative | An object with one property, the alternative | A struct with a pointer for each alternative | A `sealed class`, with a class for each alternative |
+| An ENUMERATED | `enum : long` | The names of the items | An integer type, with a constant for each item | `enum` |
+| Named bits | `[Flags] enum : ulong` (the first 64 bits) | An array of names | Constants with the positions of the bits | `BitString`, with constants with the positions of the bits |
+| An INTEGER | `int`, `long` or `BigInteger` | `number` or `bigint` | `int64` or `*big.Int` | `int` or `BigInt` |
+| A time | `DateTimeOffset` | `Asn1Time` | `time.Time` | `DateTime` |
+| A value of the module | `ShopModule.IdShop` | `idShop` | `shop.IdShop` | `idShop` |
+| A type without a class | `ShopModule.EncodeStatus(Status.Delivered)` | `Status.encode("delivered")` | `shop.StatusCodec.Encode(shop.StatusDelivered, miniber.DER)` | `Status.codec.encode(Status.delivered)` |
+| Later versions | `UnknownExtensions`, `UnknownAlternative` | `unknownExtensions`, `{ unknownAlternative: node }` | `UnknownExtensions`, `UnknownAlternative` | `unknownExtensions`, one more class of the CHOICE, `...Unknown` |
+| Problems in the modules | Compiler diagnostics `MBG001`... | Written by the tool, with their line | Written by the command, with their line | Written by the command, with their line |

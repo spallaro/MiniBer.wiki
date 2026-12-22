@@ -1,4 +1,4 @@
-*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial; in Go they are those of the package `miniber`, and what can fail returns an `error`. What differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript) and [Go](Go).*
+*Names are written as in C#. In JavaScript, TypeScript and Dart they are the same with a small initial; in Go they are those of the package `miniber`, and what can fail returns an `error`. What differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript), [Go](Go) and [Dart](Dart).*
 
 `Asn1Schema.Encode` writes a value of a type from plain values, with the tags, the order and the rules of the schema:
 
@@ -55,26 +55,43 @@ der, err := shop.Encode("Order", map[string]any{
 // 30 31 80 01 2A 81 0B 4D 61 72 69 6F 20 52 6F 73 73 69 83 01 01 A4 18 30 0A 80 05 41 2D 31 30 30 81 01 02 30 0A ...
 ```
 
-| ASN.1 type | C# | JavaScript / TypeScript | Go |
-|------------|----|-------------------------| --- |
-| SEQUENCE, SET | `IDictionary<string, object?>` of component names (or `Asn1Fields`, below) | An object or a `Map` of component names (or `Asn1Fields`, below) | `map[string]any` of component names |
-| SEQUENCE OF, SET OF | Any `IEnumerable` of the element values | An array, or any iterable | A slice |
-| CHOICE | `new Asn1Choice("alternative", value)` | `new Asn1Choice("alternative", value)`, or an object with that one member: `{ cash: null }` | `&miniber.Choice{Alternative: "alternative", Value: value}` |
-| BOOLEAN | `bool` | `boolean` | `bool` |
-| INTEGER, ENUMERATED | Any integer type or `BigInteger`; or the name of a named number (`"shipped"`) | A `bigint`, or a `number` that is a safe integer; or the name | Any integer type or `*big.Int`; or the name of a named number |
-| NULL | `Asn1Null.Value` | `null` | `nil` |
-| BIT STRING | `BitString`, `byte[]`; with named bits, also the names of the bits set (`new[] { "read", "exec" }`) | `BitString`, `Uint8Array`; with named bits, also an array of the names | `miniber.BitString`; with named bits, also the names of the bits set, as a `[]string` |
-| OCTET STRING | `byte[]`; with `CONTAINING`, also the value of the type inside it (encoded with DER) | `Uint8Array`; with `CONTAINING`, also the value | `[]byte` |
-| OBJECT IDENTIFIER, RELATIVE-OID, character strings | `string` | `string` | `string` |
-| UTCTime, GeneralizedTime | `DateTimeOffset`, or `DateTime` (taken as UTC if its `Kind` is unspecified) | `Asn1Time`, or `Date` | `time.Time` |
-| REAL | `double`, `float`, `decimal`, `int`, `long`; or a `Node` | `number`; or a `Node` | `float64` |
-| ANY, open types, EXTERNAL... | A `Node`, or the encoded bytes; for an open type whose type an object set gives, also a value of that type | The same | A `*miniber.Node`, or the encoded bytes |
-| Any type | An `Asn1Element` decoded before | The same | A `*miniber.Element` decoded before |
-| Any type | A value read with `AsDynamic()` | A value read with `Asn1Codec` | What `Codec.Value` gives for a value of a generated type |
+**Dart**
 
-Absent OPTIONAL components are left out of the dictionary (or given as `null`; JavaScript: also `undefined`). DEFAULT components can be left out too; a value equal to the DEFAULT is not written (X.690 11.5). For a BIT STRING without named bits, trailing zero bits are part of the value: `'1010'B` is not the DEFAULT `'101'B`. A BIT STRING with named bits is always written without trailing zero bits (11.2.2), whether it is given as bit names, a `BitString` or `byte[]`: `new[] { "read", "exec" }` and `new BitString([0xA0], 0)` both give `03 02 05 A0`. With a SIZE constraint the bits are written as given, because the constraint can require trailing zeros. A missing required component, an unknown named number or an invalid value throw `ArgumentException` (JavaScript: `RangeError`), naming the path: `Order: component customer is missing.`
+```dart
+final der = shop.encode('Order', {
+  'id': 42,
+  'customer': 'Mario Rossi',
+  'status': 'shipped',                 // or 1
+  'items': [
+    {'code': 'A-100', 'quantity': 2},
+    {'code': 'B-200', 'quantity': 1},
+  ],
+  'payment': Asn1Choice('cash', null), // or {'cash': null}
+  // express is left out: absent, so FALSE, its DEFAULT
+});
+// 30 31 80 01 2A 81 0B 4D 61 72 69 6F 20 52 6F 73 73 69 83 01 01 A4 18 30 0A 80 05 41 2D 31 30 30 81 01 02 30 0A ...
+```
 
-In Go the rules are always given, as the third argument, and JSON and XML are written from an element: `shop.ElementOf("Item", value)` gives the element of a value. `Encode` also takes an `Asn1Type`, a third argument for the rules (`shop.Encode("Item", value, EncodingRules.Cer)`) and a fourth to check the constraints of the schema before encoding (`checkConstraints: true`, [chapter 12](Decoding-with-a-schema)).
+| ASN.1 type | C# | JavaScript / TypeScript | Go | Dart |
+|------------|----|-------------------------| --- | --- |
+| SEQUENCE, SET | `IDictionary<string, object?>` of component names (or `Asn1Fields`, below) | An object or a `Map` of component names (or `Asn1Fields`, below) | `map[string]any` of component names | `Map<String, Object?>` of component names (or `Asn1Fields`, below) |
+| SEQUENCE OF, SET OF | Any `IEnumerable` of the element values | An array, or any iterable | A slice | A `List`, or any `Iterable` |
+| CHOICE | `new Asn1Choice("alternative", value)` | `new Asn1Choice("alternative", value)`, or an object with that one member: `{ cash: null }` | `&miniber.Choice{Alternative: "alternative", Value: value}` | `Asn1Choice("alternative", value)`, or a map with that one entry: `{"cash": null}` |
+| BOOLEAN | `bool` | `boolean` | `bool` | `bool` |
+| INTEGER, ENUMERATED | Any integer type or `BigInteger`; or the name of a named number (`"shipped"`) | A `bigint`, or a `number` that is a safe integer; or the name | Any integer type or `*big.Int`; or the name of a named number | An `int` that is exact on the web too (53 bits) or a `BigInt`; or the name of a named number |
+| NULL | `Asn1Null.Value` | `null` | `nil` | `null` |
+| BIT STRING | `BitString`, `byte[]`; with named bits, also the names of the bits set (`new[] { "read", "exec" }`) | `BitString`, `Uint8Array`; with named bits, also an array of the names | `miniber.BitString`; with named bits, also the names of the bits set, as a `[]string` | `BitString`, `Uint8List`; with named bits, also a list of the names of the bits set |
+| OCTET STRING | `byte[]`; with `CONTAINING`, also the value of the type inside it (encoded with DER) | `Uint8Array`; with `CONTAINING`, also the value | `[]byte` | `Uint8List`; with `CONTAINING`, also the value |
+| OBJECT IDENTIFIER, RELATIVE-OID, character strings | `string` | `string` | `string` | `String` |
+| UTCTime, GeneralizedTime | `DateTimeOffset`, or `DateTime` (taken as UTC if its `Kind` is unspecified) | `Asn1Time`, or `Date` | `time.Time` | `Asn1Time`, or `DateTime` |
+| REAL | `double`, `float`, `decimal`, `int`, `long`; or a `Node` | `number`; or a `Node` | `float64` | `double`, `int`; or a `Node` |
+| ANY, open types, EXTERNAL... | A `Node`, or the encoded bytes; for an open type whose type an object set gives, also a value of that type | The same | A `*miniber.Node`, or the encoded bytes | A `Node`, or the encoded bytes; for an open type whose type an object set gives, also a value of that type |
+| Any type | An `Asn1Element` decoded before | The same | A `*miniber.Element` decoded before | An `Asn1Element` decoded before |
+| Any type | A value read with `AsDynamic()` | A value read with `Asn1Codec` | What `Codec.Value` gives for a value of a generated type | What `toValue()` gives for an object of a generated class |
+
+Absent OPTIONAL components are left out of the dictionary (or given as `null`; JavaScript: also `undefined`). DEFAULT components can be left out too; a value equal to the DEFAULT is not written (X.690 11.5). For a BIT STRING without named bits, trailing zero bits are part of the value: `'1010'B` is not the DEFAULT `'101'B`. A BIT STRING with named bits is always written without trailing zero bits (11.2.2), whether it is given as bit names, a `BitString` or `byte[]`: `new[] { "read", "exec" }` and `new BitString([0xA0], 0)` both give `03 02 05 A0`. With a SIZE constraint the bits are written as given, because the constraint can require trailing zeros. A missing required component, an unknown named number or an invalid value throw `ArgumentException` (JavaScript: `RangeError`; Dart: `ArgumentError`), naming the path: `Order: component customer is missing.`
+
+In Go the rules are always given, as the third argument, and JSON and XML are written from an element: `shop.ElementOf("Item", value)` gives the element of a value. `Encode` also takes an `Asn1Type`, a third argument for the rules (`shop.Encode("Item", value, EncodingRules.Cer)`) and a fourth to check the constraints of the schema before encoding (`checkConstraints: true`, [chapter 12](Decoding-with-a-schema)). In Dart the rules and the check are named arguments: `shop.encode("Item", value, rules: EncodingRules.cer, checkConstraints: true)`.
 
 **Names of the keys.** Keys that are not ASN.1 names are matched without hyphens, underscores and case: `ship_to`, `shipTo` and `ShipTo` are `ship-to`. A key that matches no component throws.
 
@@ -98,7 +115,7 @@ byte[] der = shop.Encode("Order", (object)order);
 
 A CHOICE can be a dictionary or an `ExpandoObject` with one member, the alternative. Anonymous types (`new { id = 42 }`) are not accepted: reading them needs reflection.
 
-**JSON.** `ToJson` writes a value with the JSON Encoding Rules (JER, X.697), and `FromJson` reads it back: a way to show ASN.1 values, to store them as text, or to exchange them with systems that speak JSON.
+**JSON.** `ToJson` writes a value with the JSON Encoding Rules (JER, X.697), and `FromJson` reads it back: a way to show ASN.1 values, to store them as text, or to exchange them with systems that speak JSON. In Dart `toJson` and `toXml` take a type and a value, as `encode` does, and a decoded element is written with `elementToJson` and `elementToXml`.
 
 **C#**
 
@@ -141,6 +158,20 @@ again, err := shop.EncodeElement(back, miniber.DER) // the same bytes as der
 
 item, err := shop.ElementOf("Item", map[string]any{"code": "C-1", "quantity": 3})
 fromValues, err := shop.ToJSON(item, true) // true: with line breaks and indentation
+```
+
+**Dart**
+
+```dart
+final order = shop.decode(der, 'Order');
+
+final json = shop.elementToJson(order);
+// {"id":42,"customer":"Mario Rossi","status":"shipped","items":[{"code":"A-100","quantity":2},{"code":"B-200","quantity":1}],"payment":{"cash":null}}
+
+final back = shop.fromJson(json, 'Order');
+final again = shop.encodeElement(back); // the same bytes as der
+
+final fromValues = shop.toJson('Item', {'code': 'C-1', 'quantity': 3}, indented: true); // with line breaks and indentation
 ```
 
 | ASN.1 | JSON |
@@ -191,6 +222,15 @@ xml, err := shop.ToXML(order, false)
 back, err := shop.FromXML(xml, "Order", 0)
 ```
 
+**Dart**
+
+```dart
+final xml = shop.elementToXml(order);
+// <Order><id>42</id><customer>Mario Rossi</customer><status><shipped/></status><items><Item><code>A-100</code><quantity>2</quantity></Item>...</items><payment><cash/></payment></Order>
+
+final back = shop.fromXml(xml, 'Order');
+```
+
 | ASN.1 | XML |
 |-------|-----|
 | The value itself | An element named after its type: `<Order>` |
@@ -208,7 +248,7 @@ back, err := shop.FromXML(xml, "Order", 0)
 * In a SEQUENCE OF or SET OF, a BOOLEAN, an ENUMERATED, a NULL and a CHOICE are not wrapped in an element of their type, because their value already is one: `<flags><true/><false/></flags>`.
 * `FromXml` also reads the forms other encoders write: `true` and `false` as text, an ENUMERATED item as text, a named number as its number, named bits as empty elements. Components can come in any order; comments and processing instructions are skipped; a DTD is refused.
 * Invalid XML, or XML that is not a value of the type, throws `Asn1ParseException` with the path and the line. The checks of `FromJson` apply: `CheckConstraints`, 64 levels of nesting.
-* Only BASIC-XER: the encoding instructions of EXTENDED-XER are not supported. Strings can't hold the characters XML 1.0 can't (most control characters): `ToXml` throws `ArgumentException` (JavaScript: `RangeError`) for them.
+* Only BASIC-XER: the encoding instructions of EXTENDED-XER are not supported. Strings can't hold the characters XML 1.0 can't (most control characters): `ToXml` throws `ArgumentException` (JavaScript: `RangeError`; Dart: `ArgumentError`) for them.
 
 **Changing a decoded value.** Elements are read-only. Give `Encode` a dictionary that mixes decoded elements and new values:
 
@@ -258,9 +298,24 @@ changed, err := shop.Encode("Order", map[string]any{
 unchanged, err := shop.EncodeElement(order, miniber.DER) // a decoded element, encoded again
 ```
 
-`Encode(element)` (JavaScript: `encodeElement(element)`) builds the encoding from the values, so it is canonical for the rules: a DEFAULT value written out in BER doesn't come back. For a byte-for-byte copy of BER data, use `Encoder.Encode(element.Node, EncodingRules.Ber)`.
+**Dart**
 
-**Keeping extensions.** An extensible type (`...`) decoded with an older version of the schema keeps the newer components in `UnknownExtensions`. `Encode(element)` writes them back; to write them with changed values, use `Asn1Fields`, a dictionary (JavaScript: a `Map`) that carries them:
+```dart
+final order = shop.decode(der, 'Order');
+
+final changed = shop.encode('Order', {
+  'id': order.field('id'),
+  'customer': 'Anna Bianchi', // the new value
+  'status': order.field('status'),
+  'items': order.field('items'),
+});
+
+final same = shop.encodeElement(order); // a decoded element, encoded again
+```
+
+`Encode(element)` (JavaScript and Dart: `encodeElement(element)`) builds the encoding from the values, so it is canonical for the rules: a DEFAULT value written out in BER doesn't come back. For a byte-for-byte copy of BER data, use `Encoder.Encode(element.Node, EncodingRules.Ber)`.
+
+**Keeping extensions.** An extensible type (`...`) decoded with an older version of the schema keeps the newer components in `UnknownExtensions`. `Encode(element)` writes them back; to write them with changed values, use `Asn1Fields`, a dictionary (JavaScript and Dart: a `Map`) that carries them:
 
 **C#**
 
@@ -295,9 +350,25 @@ fields.unknownExtensions.push(...old.unknownExtensions); // written after the kn
 const updated = shop.encode("Order", fields);            // the newer version still reads its "note"
 ```
 
+**Dart**
+
+```dart
+final old = shop.decode(dataFromANewerVersion, 'Order'); // old.unknownExtensions: the unknown "note" component
+
+final fields = Asn1Fields({
+  'id': 8,
+  'customer': old.field('customer'),
+  'status': old.field('status'),
+  'items': old.field('items'),
+});
+fields.unknownExtensions.addAll(old.unknownExtensions);  // written after the known components
+
+final updated = shop.encode('Order', fields);            // the newer version still reads its "note"
+```
+
 In Go a map has no place for the components that are not known. A decoded element given as it is keeps them, and so do the generated types, in their `UnknownExtensions` field ([chapter 14](Generated-code)).
 
-**Nodes from values.** `ToNode(type, value)` builds the node instead of the bytes (in JavaScript the type can also be given by name), to nest it in nodes built by hand:
+**Nodes from values.** `ToNode(type, value)` builds the node instead of the bytes (in JavaScript and in Dart the type can also be given by name), to nest it in nodes built by hand:
 
 **C#**
 
@@ -318,4 +389,11 @@ const both = encode(Node.sequence(item, Node.null())); // 30 0C 30 08 80 03 43 2
 ```go
 itemNode, err := shop.ToNode("Item", map[string]any{"code": "C-1", "quantity": 3})
 both, err := miniber.NewSequence(itemNode, miniber.NewNull()).Encode(miniber.DER) // 30 0C 30 08 80 03 43 2D 31 81 01 03 05 00
+```
+
+**Dart**
+
+```dart
+final item = shop.toNode('Item', {'code': 'C-1', 'quantity': 3});
+final both = Node.sequence([item, Node.asn1Null()]).encode(); // 30 0C 30 08 80 03 43 2D 31 81 01 03 05 00
 ```

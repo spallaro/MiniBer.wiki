@@ -10,7 +10,7 @@ import "github.com/spallaro/miniber-go/v4"
 
 Everything is in one package, `miniber`. The `/v4` at the end of the path of the module is the major version, as Go wants it written.
 
-The guide is one for the three libraries. Each chapter gives its examples in Go too, after those in C# and in JavaScript, and says where Go differs. This page says how the names of C# become those of Go, so that the chapters need not repeat it.
+The guide is one for the libraries of all the languages. Each chapter gives its examples in Go too, after those in C# and in JavaScript, and says where Go differs. This page says how the names of C# become those of Go, so that the chapters need not repeat it.
 
 ## Names
 
@@ -85,4 +85,4 @@ The messages of the errors about the data and about the modules are the same, wo
 | `Search(Classes, int)`, the index of a `Nodes` list by identifier octets (C#); `readNumber()`, `Asn1Time` (JavaScript) | `--int64`, which has every INTEGER of the generated types be an `int64` |
 | Native AOT and trimming; browsers ([chapter 15](Platforms,-AOT-and-trimming)) | |
 
-Everything else is in the three, and gives the same results: the libraries are tested on the same data ([Building and testing](Building-and-testing)).
+Everything else is in all of them, and gives the same results: the libraries are tested on the same data ([Building and testing](Building-and-testing)).

@@ -25,3 +25,11 @@ The Go module is `github.com/spallaro/miniber-go/v4`, with no dependencies beyon
 * **Goroutines**: nodes, a parsed schema and a `Codec` don't change once made, and can be used by several goroutines at once.
 * **Versions**: the `/v4` at the end of the path of the module is the major version, as Go wants it written.
 * The `miniber` command (`go run github.com/spallaro/miniber-go/v4/cmd/miniber generate`) needs the Go toolchain.
+
+## Dart
+
+The Dart package is `miniber` of pub.dev, with no dependencies.
+
+* **Dart** 3.5 or later, wherever Dart runs: the virtual machine, programs compiled ahead of time, **Flutter**, and the **web**. The library uses neither `dart:io` nor `dart:mirrors`, and the cases of the shared data are checked compiled to JavaScript too.
+* **Numbers on the web**: an `int` is exact up to 53 bits there, so the library gives an `int` only where the value fits on every platform, and a `BigInt` otherwise ([Dart](Dart)).
+* The command (`dart run miniber:generate`) needs the Dart SDK; `generateDart` gives the same files from a program, on the web too.

@@ -1,6 +1,6 @@
-*Names are written as in C#. In JavaScript and TypeScript they are the same with a small initial; in Go they are those of the package `miniber`, and what can fail returns an `error`. What differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript) and [Go](Go).*
+*Names are written as in C#. In JavaScript, TypeScript and Dart they are the same with a small initial; in Go they are those of the package `miniber`, and what can fail returns an `error`. What differs is said where it does: see [JavaScript and TypeScript](JavaScript-and-TypeScript), [Go](Go) and [Dart](Dart).*
 
-`Encoder.Encode` (JavaScript: the function `encode`) writes a node, or several, with the chosen rules, DER by default. In Go a node and a list of nodes have an `Encode` method, the function `miniber.Encode(rules, nodes...)` writes several nodes, and the rules are always given:
+`Encoder.Encode` (JavaScript: the function `encode`) writes a node, or several, with the chosen rules, DER by default. In Go a node and a list of nodes have an `Encode` method, the function `miniber.Encode(rules, nodes...)` writes several nodes, and the rules are always given. In Dart the function `encode` takes a list of nodes, and a node has `node.encode()` too:
 
 **C#**
 
@@ -24,6 +24,14 @@ const several = encode([Node.null(), Node.boolean(true)]);  // 05 00 01 01 FF: o
 der, err := node.Encode(miniber.DER)                                                     // 30 12 30 0D 06 09 2A 86 48 86 F7 0D 01 01 01 05 00 80 01 05
 cer, err := node.Encode(miniber.CER)                                                     // 30 80 30 80 06 09 ... 05 00 00 00 80 01 05 00 00
 several, err := miniber.Encode(miniber.DER, miniber.NewNull(), miniber.NewBoolean(true)) // 05 00 01 01 FF: one after another
+```
+
+**Dart**
+
+```dart
+final der = node.encode();                                     // 30 12 30 0D 06 09 2A 86 48 86 F7 0D 01 01 01 05 00 80 01 05
+final cer = node.encode(EncodingRules.cer);                    // 30 80 30 80 06 09 ... 05 00 00 00 80 01 05 00 00
+final several = encode([Node.asn1Null(), Node.boolean(true)]); // 05 00 01 01 FF: one after another
 ```
 
 CER writes constructed values with indefinite lengths, and strings over 1000 octets as 1000-octet segments: a 2500-byte OCTET STRING becomes `24 80 04 82 03 E8 ...` (2516 bytes). The segments are OCTET STRINGs for every string type but BIT STRING, character strings included (X.690 8.23.6): a long UTF8String is `2C 80 04 82 03 E8 ...`.
@@ -61,6 +69,15 @@ ber, err := miniber.Decode([]byte{0x30, 0x80, 0x01, 0x01, 0x01, 0x04, 0x81, 0x01
 
 ber.Encode(miniber.BER) // 30 80 01 01 01 04 81 01 AA 00 00: unchanged
 ber.Encode(miniber.DER) // 30 06 01 01 01 04 01 AA: lengths normalized, BOOLEAN still 01
+```
+
+**Dart**
+
+```dart
+final ber = decode(Uint8List.fromList([0x30, 0x80, 0x01, 0x01, 0x01, 0x04, 0x81, 0x01, 0xAA, 0x00, 0x00]));
+
+encode(ber, EncodingRules.ber); // 30 80 01 01 01 04 81 01 AA 00 00: unchanged
+encode(ber);                    // 30 06 01 01 01 04 01 AA: lengths normalized, BOOLEAN still 01
 ```
 
 Notes:

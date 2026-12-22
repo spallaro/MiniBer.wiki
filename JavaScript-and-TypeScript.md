@@ -10,7 +10,7 @@ import { decode, encode, Node, Tag, Asn1Schema } from "miniber";
 
 Everything is exported by the package itself: there are no namespaces to import apart. From 4.4.2 the package has the version number of the NuGet package, and the two are released together.
 
-The guide is one for the libraries of all the languages ([Go](Go) has a page like this one). Each chapter gives its examples in C# and in JavaScript (which is TypeScript too: the examples have no type annotations, and compile as they are), and says where the two differ. This page says how the names of one become those of the other, so that the chapters need not repeat it.
+The guide is one for the libraries of all the languages ([Go](Go) and [Dart](Dart) have a page like this one). Each chapter gives its examples in C# and in JavaScript (which is TypeScript too: the examples have no type annotations, and compile as they are), and says where the two differ. This page says how the names of one become those of the other, so that the chapters need not repeat it.
 
 ## Names
 

@@ -67,6 +67,18 @@ go test ./...
 
 Nothing is needed but Go. `go test -short ./...` leaves out the tests that run the `go` command themselves: those that compile the generated types of all the modules of the tests, and those of the examples of this guide. `internal/gentest` is a package of generated types kept in the repository, with tests that use them and one that fails if they are not what the generator writes now (`go generate ./internal/gentest` writes them again). The decoders, the parser of the modules and the readers of JSON and XML have fuzz tests (`go test -fuzz FuzzDecode .`), whose inputs are in `testdata/fuzz`. `go test -race ./...` runs the tests with the race detector, which is what checks the tests that read the same nodes, schema and codecs from several goroutines; on Windows it needs a C compiler (GCC with mingw-w64) on the `PATH`.
 
+## Dart
+
+In the repository [miniber-dart](https://github.com/spallaro/miniber-dart):
+
+```
+dart pub get
+dart analyze
+dart test
+```
+
+`dart pub get` downloads the `test` package, which only the tests use. `test/generated` holds classes generated from three modules, kept in the repository, with tests that use them and one that fails if they are not what the generator writes now. Some tests decode and encode data changed at random: the environment variable `MINIBER_RANDOM` set to a number makes them try that many. `dart run tool/web_check.dart` compiles the checks of the shared data to JavaScript, runs them with Node.js and compares what they give with what the virtual machine gives.
+
 ## The same data for the libraries
 
 The libraries are tested on the same data, so that what one makes of some bytes, the others do too.
@@ -75,6 +87,6 @@ The libraries are tested on the same data, so that what one makes of some bytes,
 
 `MiniBer.UnitTests/TestData/SchemaVectors.txt` does the same for the modules: the RFC modules of the tests and some written for the purpose, each followed by what is read in them (types, values, classes, objects, object sets, warnings, errors), and data to decode with them, a certificate and a CMS message among them, each followed by the decoded value or the error, by its encodings and by its JSON and XML forms, read back; then JSON and XML texts to read, valid and not. `SchemaVectorTests.cs` and the tests of `MiniBer.Js` check it; `MINIBER_WRITE_SCHEMA_VECTORS` writes its results again. In JavaScript every value of the file is also turned into a plain value and encoded again, to the same bytes.
 
-The Go repository has a copy of the two files and of the modules in its `testdata`, which its tests check the Go library against; a test compares the copies with the files of this repository when the two are cloned side by side.
+The Go repository has a copy of the two files and of the modules in its `testdata`, and the Dart one in its `test/data`, which their tests check the libraries against; a test compares the copies with the files of this repository when the two are cloned side by side.
 
-The examples of this guide are checked as well: those in Go are read from these pages and run by `guide_test.go` of the Go repository, in the same way and with the same condition; those in C# are `MiniBer.Examples`, and those in JavaScript and TypeScript are read from these pages and run by `MiniBer.Js/test/guide.test.js`, which checks what their comments say; it needs the wiki cloned beside the repository (or `MINIBER_WIKI` set to its folder), and is skipped without it.
+The examples of this guide are checked as well: those in Go are read from these pages and run by `guide_test.go` of the Go repository, and those in Dart by `test/guide_test.dart` of the Dart repository, in the same way and with the same condition; those in C# are `MiniBer.Examples`, and those in JavaScript and TypeScript are read from these pages and run by `MiniBer.Js/test/guide.test.js`, which checks what their comments say; it needs the wiki cloned beside the repository (or `MINIBER_WIKI` set to its folder), and is skipped without it.
