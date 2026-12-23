@@ -36,6 +36,8 @@ final several = encode([Node.asn1Null(), Node.boolean(true)]); // 05 00 01 01 FF
 
 CER writes constructed values with indefinite lengths, and strings over 1000 octets as 1000-octet segments: a 2500-byte OCTET STRING becomes `24 80 04 82 03 E8 ...` (2516 bytes). The segments are OCTET STRINGs for every string type but BIT STRING, character strings included (X.690 8.23.6): a long UTF8String is `2C 80 04 82 03 E8 ...`.
 
+A `[UNIVERSAL 0]` node without contents can't be an inner node of an indefinite length: its octets, `00 00`, are those that end it. Encoding it with CER throws `Asn1ParseException` (JavaScript: `Asn1ParseError`; Go: `*miniber.ParseError`).
+
 Decoded nodes can be encoded again:
 
 | Rules | Result |
