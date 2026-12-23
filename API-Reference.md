@@ -122,6 +122,7 @@ A value of the data, or one built to encode. Read-only. [Chapter 1](Tags,-classe
 |----|-------------------------| --- | --- |-------------|
 | `TryParseSubNodes(out Nodes? nodes)`, returns `bool` | `tryParseSubNodes()`, returns `Nodes \| null` | `TryParseSubNodes(0)`, returns `(*Nodes, bool)` | `tryParseSubNodes()`, returns `Nodes?` | Tries to read `Contents` as nodes; the node is not changed. [Chapter 4](Encodings-inside-OCTET-STRINGs). |
 | `TryParseSubNodes(DecodeOptions options, out Nodes? nodes)` | `tryParseSubNodes(options)` | `TryParseSubNodes(options)` | `tryParseSubNodes(options)` | The same, with options. |
+| `TryParseSubNodes(DecodeOptions options, int maxDepth, int maxNodes, out Nodes? nodes)` | `tryParseSubNodes(options, maxDepth, maxNodes)` | `Decoder{...}.DecodeContents(node)`, returns `(*Nodes, error)` | `tryParseSubNodes(options, maxDepth, maxNodes)` | The same, with the limits of `Decode` on levels and on the number of nodes. |
 | `WithContents(byte[] contents)` | `withContents(contents)` | `WithContents(contents)` | `withContents(contents)` | A primitive node with the same tag and the given contents. |
 | `WithNodes(IEnumerable<Node> nodes)`, `WithNodes(params Node[] nodes)` | `withNodes(nodes)`, `withNodes(...nodes)` | `WithNodes(nodes...)` | `withNodes(nodes)`: an `Iterable<Node>` | A constructed node with the same tag and the given inner nodes. |
 | `Implicit(Tag tag)` | `implicit(tag)` | `Implicit(tag)` | `implicit(tag)` | A copy with the tag replaced (`[n] IMPLICIT`). |

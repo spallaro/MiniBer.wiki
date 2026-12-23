@@ -69,3 +69,21 @@ try {
   print('Rejected: ${e.message}');
 }
 ```
+
+## Other limits
+
+Some limits have fixed values, and are not options:
+
+* With a schema, `maxDepth` and `maxNodes` hold also for the value inside an `OCTET STRING (CONTAINING T)` or `BIT STRING (CONTAINING T)`: its levels go on from the string, and its nodes count with the others.
+* JSON and XML: at most 64 levels of nesting and 1,000,000 values (elements, for XML) in one text. An XML text nested deeper is refused as a whole, also where the elements are of a later version and would be passed over.
+* An INTEGER or ENUMERATED is written as JSON or XML, and read from them, up to 4096 characters. A larger number is still decoded and encoded: it has no text form.
+* An arc of an OBJECT IDENTIFIER takes at most 64 octets (135 digits as text).
+* ASN.1 modules: 100 levels of types or values one inside the other, 10,000 components in a type that has `COMPONENTS OF`, 16 levels of parameterized types used one in the other, 1,000,000 objects in all the object sets, 256 components in an OBJECT IDENTIFIER value, 4096 digits in a number, 1,048,575 as the number of a named bit. Modules beyond these throw `Asn1SchemaException`.
+
+## Decoding with `Lazy`
+
+With `DecodeOptions.Lazy` the inner nodes are read, and checked, when they are asked for. So `Decode` with `Lazy` and `RequireDer` succeeds on data whose inner nodes are not DER: the error comes when those nodes are read. Before you trust such data as a whole (to verify a signature over it, to compute a hash of it), read all of it, or decode without `Lazy`.
+
+## What is shared
+
+A node does not copy its contents each time they are asked for: `Contents` gives the same array to every caller (in Go, `Contents()` is a part of the decoded data, and `Element.Fields()` the list of the element itself). Code that writes into them changes what every other reader sees: copy first.

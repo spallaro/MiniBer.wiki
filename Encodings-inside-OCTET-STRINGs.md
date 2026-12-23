@@ -42,6 +42,8 @@ final value = inner![0].nodes![0].readInt32();  // 7
 
 It returns `false`, with `null` nodes, when the contents are not valid TLVs; nothing is logged. In JavaScript and in Dart `tryParseSubNodes()` returns the nodes, or `null`; in Go `TryParseSubNodes(options)` returns the nodes and whether they were found. The node itself is not changed: `extnValue.Nodes` is still `null`. The contents are read where they are, in the data the node already refers to, without copying them. `TryParseSubNodes(options, out nodes)` (JavaScript: `tryParseSubNodes(options)`) takes the same `DecodeOptions` as `Decode`.
 
+For contents that come from the outside, give also the limits of `Decode`: `TryParseSubNodes(options, maxDepth, maxNodes, out nodes)` (JavaScript and Dart: `tryParseSubNodes(options, maxDepth, maxNodes)`). Without them the contents are read with the default depth and with no limit on the number of nodes, whatever limits the outer data was decoded with. In Go, `miniber.Decoder{MaxDepth: 16, MaxNodes: 10_000}.DecodeContents(node)` reads the contents with the limits of the decoder, and returns the error instead of `false`.
+
 To change the inner value, build the OCTET STRING again from the changed nodes:
 
 **C#**

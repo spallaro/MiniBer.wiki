@@ -40,3 +40,5 @@ final again = encode(dol, EncodingRules.ber); // 9F 02 06 9F 1A 02 95 05
 ```
 
 The encoder writes such nodes back as tags and declared lengths only.
+
+With `RequireDer` or `RequireCer`, `NoData` still checks what identifier and length octets say by themselves: the form of each universal type, the length of BOOLEAN, INTEGER, ENUMERATED, NULL and BIT STRING, the end-of-contents octets out of place. The rules on contents can't be checked: the contents are not there.
