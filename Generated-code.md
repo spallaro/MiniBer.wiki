@@ -15,7 +15,7 @@ The NuGet package includes a source generator: add ASN.1 modules to a project as
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="MiniBer" Version="4.6.0" />
+  <PackageReference Include="MiniBer" Version="4.7.0" />
   <AdditionalFiles Include="Schemas\*.asn" />
 </ItemGroup>
 <PropertyGroup>
